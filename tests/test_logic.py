@@ -459,12 +459,16 @@ def supabase(monkeypatch):
 
 
 def test_todas_las_rutas_exigen_sesion_salvo_health_y_argon():
+    """Además de ARGON, solo el correo entrante de Stock Burriana entra sin sesión: lo manda n8n con su clave
+    (STOCK_CORREO_CLAVE), igual que en la app antigua; se comprueba en test_correo_de_stock_exige_su_clave."""
     from servicios.main import app, require_usuario
     rutas = [r for r in app.routes if getattr(r, "path", "").startswith("/api/")]
     assert len(rutas) >= 9
     for r in rutas:
         if r.path.startswith("/api/argon/"):
             continue  # proceso ARGON: lo llama n8n con su propia clave (ARGON_CLAVE); se comprueba abajo
+        if r.path == "/api/automatizaciones/stock/correo":
+            continue  # correo del buzón del almacén: lo manda n8n con su clave (STOCK_CORREO_CLAVE); se comprueba abajo
         assert r.path.split("/")[2] in ("deca", "rrhh", "chofer", "flota", "odoo", "automatizaciones"), r.path
         deps = [d.call for d in r.dependant.dependencies]
         protegida = any(hasattr(d, "permiso") for d in deps)
@@ -479,6 +483,14 @@ def test_argon_exige_su_clave(monkeypatch):
     assert c.post("/api/argon/procesar", content=b"PK").status_code == 401          # sin clave configurada: cerrado
     monkeypatch.setenv("ARGON_CLAVE", "una-clave-larga")
     assert c.post("/api/argon/procesar", content=b"PK", headers={"X-Clave": "otra"}).status_code == 401
+
+
+def test_correo_de_stock_exige_su_clave(monkeypatch):
+    c = _cliente()
+    monkeypatch.delenv("STOCK_CORREO_CLAVE", raising=False)
+    assert c.post("/api/automatizaciones/stock/correo", json={}).status_code == 401              # sin clave configurada: cerrado
+    monkeypatch.setenv("STOCK_CORREO_CLAVE", "una-clave-larga")
+    assert c.post("/api/automatizaciones/stock/correo", json={}, headers={"X-Clave": "otra"}).status_code == 401
 
 
 def test_sesion_obligatoria_y_valida(supabase):

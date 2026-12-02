@@ -142,6 +142,7 @@ async def security_headers(request: Request, call_next):
 
 # Fichaje y ausencias (envío a Odoo) y datos de Movildata para chóferes.
 from . import chofer, direccion, flota, gasoleo, organizacion, rrhh, sincronizacion  # noqa: E402
+from .stock import stock_api  # noqa: E402
 
 rrhh._odoo_factory = get_odoo
 app.include_router(rrhh.router)
@@ -151,6 +152,8 @@ app.include_router(organizacion.router)
 app.include_router(sincronizacion.router)
 app.include_router(direccion.router)
 app.include_router(gasoleo.router)   # Automatizaciones: precios del gasóleo del Ministerio
+app.include_router(stock_api.router)  # Automatizaciones: Stock del almacén de Burriana (permiso automatizaciones.stock_burriana)
+app.include_router(stock_api.correo)  # sus correos entrantes, que manda n8n con su clave (STOCK_CORREO_CLAVE)
 
 # Proceso ARGON (Excel de Carburos → pedidos en Odoo 18). Protegido por su propia clave (ARGON_CLAVE).
 from .argon import argon_api  # noqa: E402

@@ -59,7 +59,16 @@ ESCRITURAS = {
     (ATTENDANCE_MODEL, "create"): "Fichaje: abrir la asistencia de un empleado (employee_id, check_in), vía abrir_asistencia",
     (ATTENDANCE_MODEL, "write"): "Fichaje: cerrar la asistencia abierta de ese empleado (solo check_out), vía cerrar_asistencia",
     (LEAVE_MODEL, "create"): "Ausencia aprobada en la app: crear su solicitud en Odoo (queda por validar allí), vía crear_ausencia",
+    # Autorizado por Félix el 02-12-2026 (migración de la app antigua): Stock Burriana guarda su estado y sus fotos
+    # como adjuntos «STOCK-…» de STINSA (res.company 1), igual que la app antigua, para que las dos vean lo mismo.
+    (ATTACHMENT_MODEL, "create"): "Stock Burriana: nuevo adjunto STOCK-… de STINSA (estado o foto), vía adjunto_stock",
+    (ATTACHMENT_MODEL, "write"): "Stock Burriana: cambiar el contenido de un adjunto STOCK-… de STINSA, vía adjunto_stock",
 }
+
+# Stock Burriana: los únicos adjuntos que la app puede crear o cambiar.
+STOCK_PREFIJO, STOCK_RES_MODEL, STOCK_EMPRESA = "STOCK-", "res.company", 1
+STOCK_CAMPOS_CREAR = frozenset({"name", "res_model", "res_id", "datas", "mimetype", "type"})
+STOCK_CAMPOS_CAMBIAR = frozenset({"datas", "mimetype"})
 
 
 def permitido(model: str, method: str) -> bool:
@@ -257,8 +266,8 @@ class OdooClient:
             self._uid = uid
         return self._uid
 
-    def _call(self, model: str, method: str, args: list, kwargs: dict | None = None):
-        if not permitido(model, method):
+    def _call(self, model: str, method: str, args: list, kwargs: dict | None = None, _stock: bool = False):
+        if not permitido(model, method) or (model == ATTACHMENT_MODEL and method not in METODOS_LECTURA and not _stock):
             raise PermissionError(f"Operación no permitida: {model}.{method}")
         kwargs = dict(kwargs or {})
         kwargs["context"] = {"allowed_company_ids": self.s.company_ids, "lang": "es_ES"}
@@ -266,6 +275,27 @@ class OdooClient:
         return self._rpc("object", "execute_kw", [self.s.odoo_db, uid, self.s.odoo_password, model, method, args, kwargs])
 
     # ---- operaciones permitidas ----------------------------------------------
+    def adjunto_stock(self, model: str, method: str, args: list, **kwargs):
+        """Stock Burriana (servicios/stock/stock_store.py): lee y guarda sus adjuntos «STOCK-…» de STINSA. Crear o cambiar
+        cualquier otro adjunto (otro nombre, otro registro, otros campos) se rechaza antes de llegar a Odoo."""
+        if model != ATTACHMENT_MODEL or method not in {"search_read", "create", "write"}:
+            raise PermissionError(f"Operación no permitida: {model}.{method}")
+        if method == "create":
+            v = args[0]
+            if not (set(v) <= STOCK_CAMPOS_CREAR and str(v.get("name", "")).startswith(STOCK_PREFIJO)
+                    and v.get("res_model") == STOCK_RES_MODEL and v.get("res_id") == STOCK_EMPRESA):
+                raise PermissionError("Stock: solo se crean adjuntos STOCK-… de STINSA")
+        elif method == "write":
+            ids, v = args
+            if not ids or not set(v) <= STOCK_CAMPOS_CAMBIAR:
+                raise PermissionError("Stock: solo se cambia el contenido de sus adjuntos")
+            previos = self._call(ATTACHMENT_MODEL, "read", [list(ids)], {"fields": ["name", "res_model", "res_id"]})
+            if len(previos) != len(ids) or not all(
+                    a["name"].startswith(STOCK_PREFIJO) and a["res_model"] == STOCK_RES_MODEL and a["res_id"] == STOCK_EMPRESA
+                    for a in previos):
+                raise PermissionError("Stock: ese adjunto no es suyo")
+        return self._call(model, method, args, kwargs, _stock=True)
+
     def find_transport_tasks(self, order_name: str, company_id: int) -> list[dict]:
         orders = self._call(
             ORDER_MODEL, "search_read", [[["name", "=", order_name], ["company_id", "=", company_id]]],

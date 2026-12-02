@@ -29,6 +29,8 @@ ESCRITURAS_APP = {
     ("hr.attendance", "create"),       # fichaje: abrir asistencia
     ("hr.attendance", "write"),        # fichaje: cerrar asistencia (check_out)
     ("hr.leave", "create"),            # ausencia aprobada → solicitud en Odoo
+    ("ir.attachment", "create"),       # Autorización expresa de Félix, 02-12-2026: Stock Burriana, adjuntos STOCK-… de STINSA
+    ("ir.attachment", "write"),        # ídem: solo cambiar el contenido de esos adjuntos (adjunto_stock)
 }
 CAMPOS_DECA = {"goods_id", "number_of_packages", "euro_pallet_qty", "shipping_weight"}
 INFORME_DECA = "tms_reporting.tms_transportation_order"
@@ -62,6 +64,30 @@ def test_se_puede_leer_cualquier_modelo_pero_no_escribirlo(modelo):
 
 def test_argon_solo_escribe_lo_de_su_lista_congelada():
     assert escrituras(ARGON.PERMITIDO) == ESCRITURAS_ARGON
+
+
+def test_adjuntos_solo_los_de_stock_y_solo_por_su_via(monkeypatch):
+    c = OdooClient(get_settings())
+    llamadas = []
+    monkeypatch.setattr(c, "_login", lambda: 1)
+    monkeypatch.setattr(c, "_rpc", lambda s, m, args: llamadas.append(args[3:5]) or
+                        [{"id": 5, "name": "OTRO.pdf", "res_model": "res.company", "res_id": 1}])
+    bueno = {"name": "STOCK-entrada-E-1.json", "res_model": "res.company", "res_id": 1, "datas": "e30=", "type": "binary"}
+    with pytest.raises(PermissionError):
+        c._call("ir.attachment", "create", [bueno])                                  # fuera de adjunto_stock, nunca
+    for malo in ({**bueno, "name": "factura.pdf"}, {**bueno, "res_model": "sale.order"}, {**bueno, "res_id": 7},
+                 {**bueno, "public": True}):
+        with pytest.raises(PermissionError):
+            c.adjunto_stock("ir.attachment", "create", [malo])
+    with pytest.raises(PermissionError):
+        c.adjunto_stock("ir.attachment", "write", [[5], {"datas": "e30="}])          # ese adjunto no es de Stock
+    with pytest.raises(PermissionError):
+        c.adjunto_stock("ir.attachment", "write", [[5], {"name": "STOCK-x"}])         # solo contenido
+    with pytest.raises(PermissionError):
+        c.adjunto_stock("res.partner", "search_read", [[]])
+    assert ["ir.attachment", "create"] not in llamadas and ["ir.attachment", "write"] not in llamadas
+    c.adjunto_stock("ir.attachment", "create", [bueno])
+    assert llamadas[-1] == ["ir.attachment", "create"]
 
 
 @pytest.mark.parametrize("lista", [set(ESCRITURAS), ARGON.PERMITIDO], ids=["app", "argon"])
