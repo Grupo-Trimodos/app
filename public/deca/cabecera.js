@@ -5,6 +5,7 @@
 // móvil: la siguiente vez la cabecera sale al instante, y sin cobertura sale la última que se vio.
 (() => {
   const GUARDADO = "deca-cabecera";
+  const SECCION = document.body.dataset.seccion || "deca";   // la sección que se marca en el menú (/almacen/ es «automatizaciones»)
   const DIBUJO = /^(<(path|circle|rect)( [a-zA-Z-]+="[\w .,-]*")*\/>)*$/;   // solo lo que dibuja Icono.tsx
 
   function nodo(tag, attrs = {}, ...hijos) {
@@ -65,11 +66,11 @@
     const directos = enlaces.length > 5 ? enlaces.slice(0, 4) : enlaces;
     const otros = enlaces.length > 5 ? enlaces.slice(4) : [];
     const enlace = (e, corto) => nodo("a", { href: e.ruta, title: e.nombre,
-      class: e.id === "deca" ? "activo" : null, "aria-current": e.id === "deca" ? "page" : null },
+      class: e.id === SECCION ? "activo" : null, "aria-current": e.id === SECCION ? "page" : null },
       icono(e.icono, 24), nodo("span", {}, corto ? e.nombreMovil || e.nombre : e.nombre));
     const barra = nodo("nav", { class: "shell-mobile-nav", "aria-label": "Secciones" }, directos.map((e) => enlace(e, true)));
     if (!otros.length) return [barra];
-    barra.append(nodo("button", { type: "button", popovertarget: "secciones-movil", class: otros.some((e) => e.id === "deca") ? "activo" : null },
+    barra.append(nodo("button", { type: "button", popovertarget: "secciones-movil", class: otros.some((e) => e.id === SECCION) ? "activo" : null },
       icono(ic.menu || '<path d="M4 6h16M4 12h16M4 18h16"/>', 24), nodo("span", {}, "Más")));
     const panel = nodo("div", { id: "secciones-movil", popover: "auto", class: "shell-mobile-panel", "aria-labelledby": "secciones-movil-titulo" },
       nodo("header", {}, nodo("h2", { id: "secciones-movil-titulo" }, "Más secciones"),
@@ -105,7 +106,7 @@
           logo("shell-logo", d && d.colorLogo),
           nodo("p", { class: "shell-nav-label" }, d.etiqueta || "ESPACIO DE TRABAJO"),
           nodo("nav", { class: "shell-nav", "aria-label": "Navegación principal" }, d.enlaces.map((e) =>
-            nodo("a", { class: "shell-nav-link" + (e.id === "deca" ? " activo" : ""), href: e.ruta, "aria-current": e.id === "deca" ? "page" : null },
+            nodo("a", { class: "shell-nav-link" + (e.id === SECCION ? " activo" : ""), href: e.ruta, "aria-current": e.id === SECCION ? "page" : null },
               icono(e.icono, 21), nodo("span", {}, e.nombre)))),
           nodo("div", { class: "shell-sidebar-footer" }, nodo("span", { class: "shell-brand-line" }),
             nodo("strong", {}, "En equipo, en movimiento."), nodo("span", {}, "La conexión entre oficina y carretera."),

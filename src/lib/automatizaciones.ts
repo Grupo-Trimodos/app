@@ -23,6 +23,17 @@ export const AUTOMATIZACIONES: Automatizacion[] = [
     icono: "combustible",
     etiqueta: "PRECIOS DEL MINISTERIO",
   },
+  {
+    // Traída de la app antigua (trimodos-conductores). Es una app de móvil en public/almacen/ (fotos, cámara y lector de
+    // códigos de barras), no una página de Next; su API es /api/automatizaciones/stock (servicios/stock/).
+    id: "stock-burriana",
+    nombre: "Stock del almacén de Burriana",
+    descripcion: "Entradas con el albarán y las etiquetas de los palets, salidas, inventario y clientes del almacén, con su Excel y su correo.",
+    ruta: "/automatizaciones/stock-burriana",   // next.config.ts la sirve con public/almacen/index.html
+    permiso: "automatizaciones.stock_burriana",
+    icono: "edificio",
+    etiqueta: "ALMACÉN BURRIANA",
+  },
 ];
 
 /** Todos los permisos de la sección: con cualquiera de ellos se entra en la portada. */
