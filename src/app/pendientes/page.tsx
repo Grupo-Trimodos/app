@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Pendientes · Grupo Trimodos" };
 
 export default async function Pendientes() {
-  const [{ perfil }, { tareas, novedades }] = await Promise.all([usuarioActual(), misPendientes()]);
+  const [{ perfil }, { tareas, novedades, errorNovedades }] = await Promise.all([usuarioActual(), misPendientes()]);
   if (!perfil?.activo) redirect("/");
-  const porHacer = tareas.filter((t) => t.cantidad);
+  const porHacer = tareas.filter((t) => t.cantidad !== 0);
   const alDia = tareas.filter((t) => t.cantidad === 0);
 
   return <>
@@ -28,7 +28,7 @@ export default async function Pendientes() {
             <Link href={t.href}>
               <span className="pendiente-icono"><Icono nombre={t.icono} size={20} /></span>
               <span className="pendiente-texto"><b>{t.titulo}</b><span className="hint">{t.detalle}</span></span>
-              <span className="pendiente-cuenta">{t.cantidad}</span>
+              <span className="pendiente-cuenta">{t.cantidad ?? "—"}</span>
               <Icono nombre="flecha" size={18} />
             </Link>
           </li>)}
@@ -38,7 +38,8 @@ export default async function Pendientes() {
 
       <section className="panel">
         <h2>Novedades</h2>
-        {novedades.length === 0 ? <p className="hint">Nada nuevo esta semana.</p> : <ul className="lista-pendientes">
+        {errorNovedades && <p className="error" role="alert">No se han podido consultar todas las novedades. Vuelve a intentarlo.</p>}
+        {novedades.length === 0 && !errorNovedades ? <p className="hint">Nada nuevo esta semana.</p> : <ul className="lista-pendientes">
           {novedades.map((n, i) => <li key={i}>
             <Link href={n.href}>
               <span className={`pendiente-icono ${n.bien === true ? "bien" : n.bien === false ? "mal" : ""}`}>

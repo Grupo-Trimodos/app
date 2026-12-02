@@ -28,8 +28,9 @@ export async function crearEquipo(form: FormData) {
   const { data, error } = await supabase.from("equipos_trabajo").insert(datos).select("id").single<{ id: number }>();
   if (error || !data) return volver("No se ha podido crear el equipo. Inténtalo de nuevo.", "error");
   // Quien lo crea entra en él: así lo ve como uno más y, cuando haya chat, está en la conversación.
-  await supabase.from("equipos_trabajo_miembros").insert({ equipo_id: data.id, usuario_id: uid });
+  const { error: errorMiembro } = await supabase.from("equipos_trabajo_miembros").insert({ equipo_id: data.id, usuario_id: uid });
   revalidatePath("/equipos");
+  if (errorMiembro) return volver("El equipo se ha creado, pero no se te ha podido añadir como miembro. Ábrelo y añádete desde la búsqueda de personas; no hace falta crearlo otra vez.", "error");
   return volverA("/equipos", `Equipo «${datos.nombre}» creado. Ahora añade a las personas.`);
 }
 

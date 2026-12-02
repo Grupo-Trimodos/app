@@ -115,14 +115,22 @@ export async function cambiarPuesto(form: FormData) {
   if (!perfil) return volver("Elige su puesto.", "error");
   const falta = await exigirCentro(supabase, perfil, centro);
   if (falta) return volver(falta, "error");
-  const { data: actuales } = await supabase.from("usuario_perfil").select("id,perfil_id,centro_id,perfiles(pantalla)").eq("usuario_id", id)
+  const { data: actuales, error: errorLectura } = await supabase.from("usuario_perfil").select("id,perfil_id,centro_id,perfiles(pantalla)").eq("usuario_id", id)
     .returns<{ id: number; perfil_id: number; centro_id: number | null; perfiles: { pantalla: string | null } | null }[]>();
-  const puestos = (actuales ?? []).filter((a) => a.perfiles?.pantalla);
+  if (errorLectura || !actuales) return volver("No se han podido consultar sus puestos. No se ha cambiado nada.", "error");
+  const puestos = actuales.filter((a) => a.perfiles?.pantalla);
   if (puestos.length === 1 && puestos[0].perfil_id === perfil && puestos[0].centro_id === centro) return volver("Ya tenía ese puesto en ese centro.");
   const { error } = await supabase.from("usuario_perfil").insert({ usuario_id: id, perfil_id: perfil, centro_id: centro });
   if (error && error.code !== "23505") return volver("No se ha podido cambiar el puesto.", "error");
   const quitar = puestos.filter((a) => !(a.perfil_id === perfil && a.centro_id === centro)).map((a) => a.id);
-  if (quitar.length) await supabase.from("usuario_perfil").delete().in("id", quitar);
+  if (quitar.length) {
+    const { data: retirados, error: errorRetirada } = await supabase.from("usuario_perfil").delete().in("id", quitar).select("id");
+    if (errorRetirada || quitar.some((id) => !retirados?.some((fila) => fila.id === id))) {
+      revalidatePath("/admin");
+      revalidatePath("/");
+      return volver("El nuevo puesto está asignado, pero no se han podido retirar todos los anteriores. Puede conservar sus permisos: revisa su ficha y vuelve a intentar el cambio.", "error");
+    }
+  }
   revalidatePath("/admin");
   return volver("Puesto cambiado. Lo que ve cambia en cuanto vuelva a abrir la app.");
 }

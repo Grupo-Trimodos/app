@@ -18,7 +18,7 @@ const cuenta = (r: { count: number | null; error: unknown } | null) => (!r || r.
 
 export const misPendientes = cache(async function misPendientes() {
   const { supabase, uid, perfil, puede, esDeSuPuesto } = await usuarioActual();
-  if (!perfil?.activo) return { tareas: [] as Tarea[], novedades: [] as Novedad[], total: 0 };
+  if (!perfil?.activo) return { tareas: [] as Tarea[], novedades: [] as Novedad[], total: 0, incompleto: false, errorNovedades: false };
   const hace7 = new Date(Date.now() - 7 * 86400000).toISOString();
   const seguridad = puede("seguridad.gestionar");
   const caducidades = seguridad || puede("vehiculos.gestionar");
@@ -61,11 +61,14 @@ export const misPendientes = cache(async function misPendientes() {
       detalle: "Dos mudas por persona: márcalas como entregadas al darlas" });
     tareas.push({ id: "ropa", titulo: "Cambios de ropa por aprobar", cantidad: n, href: "/seguridad?ver=ropa&ropa=cambios", icono: "ropa",
       detalle: "Roturas, tallas o pérdidas de las personas de tus centros" });
-    if (m) tareas.push({ id: "ropa-entregar", titulo: "Cambios de ropa por entregar", cantidad: m, href: "/seguridad?ver=ropa&ropa=cambios", icono: "ropa",
+    if (m !== 0) tareas.push({ id: "ropa-entregar", titulo: "Cambios de ropa por entregar", cantidad: m, href: "/seguridad?ver=ropa&ropa=cambios", icono: "ropa",
       detalle: "Aprobados: márcalos como entregados al darlos" });
   }
   const dot = miDot?.data;
-  if (dot?.estado === "entregada") {
+  if (miDot?.error || misTallas?.error) {
+    tareas.push({ id: "mi-ropa", titulo: "Tu ropa de temporada", cantidad: null, href: "/ropa", icono: "ropa",
+      detalle: "No se ha podido consultar. Vuelve a intentarlo." });
+  } else if (dot?.estado === "entregada") {
     tareas.push({ id: "mi-ropa", titulo: "Confirma tu ropa", cantidad: 1, href: "/ropa", icono: "ropa",
       detalle: "Te la han entregado: confirma que la tienes" });
   } else if (dot?.estado === "por_entregar" && tallasQueFaltan(dot.prendas, misTallas?.data?.tallas).length) {
@@ -94,7 +97,7 @@ export const misPendientes = cache(async function misPendientes() {
       href: "/admin/sincronizacion", icono: "actualizar", detalle: "Fichajes o ausencias que no han llegado a Odoo" });
   }
   if (docs) {
-    const n = docs.situacion.filter((s) => s.estado !== "al_dia").length;
+    const n = docs.error ? null : docs.situacion.filter((s) => s.estado !== "al_dia").length;
     tareas.push({ id: "documentos", titulo: "Tu documentación", cantidad: n, href: "/documentos", icono: "documento",
       detalle: n ? "Te falta algo o caduca pronto" : "Todo al día" });
   }
@@ -116,6 +119,9 @@ export const misPendientes = cache(async function misPendientes() {
     })),
   ].sort((a, b) => b.cuando.localeCompare(a.cuando));
 
+  for (const tarea of tareas) if (tarea.cantidad === null) tarea.detalle = "No se ha podido consultar. Vuelve a intentarlo.";
+  const errorNovedades = !!(misAus?.error || miRopa?.error || misInc?.error);
+  const incompleto = errorNovedades || tareas.some((t) => t.cantidad === null);
   const total = tareas.reduce((s, t) => s + (t.cantidad ?? 0), 0) + novedades.length;
-  return { tareas, novedades, total };
+  return { tareas, novedades, total, incompleto, errorNovedades };
 });

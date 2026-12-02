@@ -36,7 +36,7 @@ export default async function InicioCampo({ nombre, ok, error }: { nombre: strin
   if (conRopa) await supabase.rpc("preparar_dotaciones");
   const semana = inicioSemana();
   const hoy = hoyISO();
-  const [registro, camion, dotacion, tallas, ausencias, { tareas }] = await Promise.all([
+  const [registro, camion, dotacion, tallas, ausencias, { tareas, errorNovedades }] = await Promise.all([
     esDeSuPuesto("fichaje.fichar", "chofer.usar") ? leerFichajesJornada(supabase, uid, semana) : null,
     esDeSuPuesto("chofer.usar") ? supabase.from("asignaciones").select("vehiculos(matricula)").eq("usuario_id", uid).is("fin", null)
       .maybeSingle<{ vehiculos: { matricula: string } | null }>() : null,
@@ -55,7 +55,7 @@ export default async function InicioCampo({ nombre, ok, error }: { nombre: strin
   const misTallas = tallas?.data?.tallas ?? null;
   const faltanTallas = dot ? tallasQueFaltan(dot.prendas, misTallas) : [];
   // Lo que tiene que resolver (si además es responsable) y su documentación: como avisos.
-  const avisos = tareas.filter((t) => t.cantidad);
+  const avisos = tareas.filter((t) => t.cantidad !== 0);
   const lista = ausencias?.data ?? [];
   const avisosVacaciones = [
     ...lista.filter((a) => a.estado === "pendiente").slice(0, 2).map((a) => ({
@@ -99,6 +99,8 @@ export default async function InicioCampo({ nombre, ok, error }: { nombre: strin
       {!esDeSuPuesto("fichaje.fichar") && <Link className="btn ancho primario campo-principal" href="/chofer">Ir a mi camión</Link>}
     </RelojJornada>}
 
+    {(ausencias?.error || errorNovedades) && <p className="error" role="alert">No se han podido consultar todos tus avisos. <Link href="/pendientes">Revisar pendientes</Link>.</p>}
+
     {avisosVacaciones.length > 0 && <section className="campo-avisos" aria-label="Tus vacaciones">
       {avisosVacaciones.map((a) => <Link key={a.id} href="/ausencias" className={`campo-aviso ${a.aprobada ? "bien" : ""}`}>
         <Icono nombre={a.aprobada ? "check" : "calendario"} size={24} /><span><b>{a.texto}</b><small>{a.detalle}</small></span>
@@ -114,7 +116,7 @@ export default async function InicioCampo({ nombre, ok, error }: { nombre: strin
     {avisos.length > 0 && <section className="campo-avisos" aria-label="Tienes pendiente">
       {avisos.map((t) => <Link key={t.id} href={t.href} className="campo-aviso">
         <Icono nombre={t.icono} size={24} /><span><b>{t.titulo}</b><small>{t.detalle}</small></span>
-        <strong>{t.cantidad}</strong></Link>)}
+        <strong>{t.cantidad ?? "—"}</strong></Link>)}
     </section>}
 
     {/* Solo mientras no haya dado su móvil. Debajo del fichaje: al cargar no empuja el botón. */}

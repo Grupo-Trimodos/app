@@ -21,16 +21,16 @@ export default async function Cabecera({ nombre }: { nombre?: string }) {
       <span>El espacio de nuestro equipo</span>
     </header>;
   }
-  const [{ enMenu, pantalla, supabase, uid }, { total }] = await Promise.all([usuarioActual(), misPendientes()]);
+  const [{ enMenu, pantalla, supabase, uid }, { total, incompleto }] = await Promise.all([usuarioActual(), misPendientes()]);
   // Color del logo que ha elegido en «Mi perfil» (public.preferencias_usuario); sin elegir, el amarillo del grupo.
   const { data: pref } = await supabase.from("preferencias_usuario").select("color_logo").eq("usuario_id", uid)
     .maybeSingle<{ color_logo: string | null }>();
   const colorLogo = colorLogoValido(pref?.color_logo);
   const iniciales = inicialesDe(nombre);
   const entrada = <><script dangerouslySetInnerHTML={{ __html: TAPA_CINEMATICA }} /><Cinematica /></>;
-  const avisos = <Link className={`shell-avisos ${total ? "con-avisos" : ""}`} href="/pendientes"
-    aria-label={total ? `Pendientes: ${total}` : "Pendientes: nada"} title="Lo que tienes pendiente y tus novedades">
-    <Icono nombre="campana" size={21} />{total > 0 && <span className="shell-avisos-cuenta">{total > 99 ? "99+" : total}</span>}
+  const avisos = <Link className={`shell-avisos ${total || incompleto ? "con-avisos" : ""}`} href="/pendientes"
+    aria-label={incompleto ? "Pendientes: consulta incompleta" : total ? `Pendientes: ${total}` : "Pendientes: nada"} title="Lo que tienes pendiente y tus novedades">
+    <Icono nombre="campana" size={21} />{(total > 0 || incompleto) && <span className="shell-avisos-cuenta">{incompleto ? "!" : total > 99 ? "99+" : total}</span>}
   </Link>;
   const usuario = <div className="shell-user">
     <span className="shell-avatar" aria-hidden="true">{iniciales}</span>

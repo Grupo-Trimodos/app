@@ -87,10 +87,11 @@
     const extremos = [];
     if (d) {
       const n = d.pendientes || 0;
+      const incompleto = !!d.pendientesIncompletos;
       extremos.push(
-        nodo("a", { class: "shell-avisos" + (n ? " con-avisos" : ""), href: "/pendientes", title: "Lo que tienes pendiente y tus novedades",
-          "aria-label": n ? `Pendientes: ${n}` : "Pendientes: nada" },
-          icono(ic.campana, 21), n > 0 ? nodo("span", { class: "shell-avisos-cuenta" }, n > 99 ? "99+" : String(n)) : null),
+        nodo("a", { class: "shell-avisos" + (n || incompleto ? " con-avisos" : ""), href: "/pendientes", title: "Lo que tienes pendiente y tus novedades",
+          "aria-label": incompleto ? "Pendientes: consulta incompleta" : n ? `Pendientes: ${n}` : "Pendientes: nada" },
+          icono(ic.campana, 21), (n > 0 || incompleto) ? nodo("span", { class: "shell-avisos-cuenta" }, incompleto ? "!" : n > 99 ? "99+" : String(n)) : null),
         nodo("div", { class: "shell-user" },
           nodo("span", { class: "shell-avatar", "aria-hidden": "true" }, d.iniciales || "GT"),
           nodo("span", { class: "shell-user-name" }, d.nombre || "Mi cuenta"),

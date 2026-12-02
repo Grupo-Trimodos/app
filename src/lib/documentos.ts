@@ -27,12 +27,12 @@ export async function guardarDocumento(supabase: Supabase, de: { usuario_id: str
 /** Documentación que pide el puesto de una persona (la suma de sus perfiles) y cómo la tiene. Con los permisos de
  *  quien consulta: uno mismo ve la suya; seguridad, la de todos. */
 export async function documentosDe(supabase: Supabase, usuarioId: string) {
-  const [{ data: perfiles }, { data: docs }] = await Promise.all([
+  const [{ data: perfiles, error: errorPerfiles }, { data: docs, error: errorDocumentos }] = await Promise.all([
     supabase.from("usuario_perfil").select("perfiles(documentos)").eq("usuario_id", usuarioId),
     supabase.from("documentos").select("id,usuario_id,vehiculo_id,tipo,numero,caduca").eq("usuario_id", usuarioId),
   ]);
   type Fila = { perfiles: { documentos: string[] } | null };
   const obligatorios = [...new Set(((perfiles ?? []) as unknown as Fila[]).flatMap((f) => f.perfiles?.documentos ?? []))];
   const documentos = (docs ?? []) as Documento[];
-  return { obligatorios, documentos, situacion: situacionDocumentos(obligatorios, documentos) };
+  return { error: errorPerfiles ?? errorDocumentos, obligatorios, documentos, situacion: situacionDocumentos(obligatorios, documentos) };
 }

@@ -41,7 +41,7 @@ export async function GET() {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims?.sub) return NextResponse.json({ error: "Tienes que iniciar sesión." }, { status: 401, ...sinCache });
 
-  const [{ perfil, enMenu, pantalla, uid }, { total }] = await Promise.all([usuarioActual(), misPendientes()]);
+  const [{ perfil, enMenu, pantalla, uid }, { total, incompleto }] = await Promise.all([usuarioActual(), misPendientes()]);
   // Color del logo elegido en «Mi perfil» (public.preferencias_usuario); la PWA dibuja el mismo logo que la web.
   const { data: pref } = await supabase.from("preferencias_usuario").select("color_logo").eq("usuario_id", uid)
     .maybeSingle<{ color_logo: string | null }>();
@@ -53,7 +53,7 @@ export async function GET() {
   return NextResponse.json({
     nombre, iniciales: iniciales(nombre), pantalla: pantalla ?? "oficina", contexto: CONTEXTO[pantalla ?? "oficina"],
     pestanas: pantalla === "campo" ? pestanas(enMenu) : [],
-    etiqueta: pantalla === "direccion" ? "DIRECCIÓN" : "ESPACIO DE TRABAJO", enlaces, pendientes: total, iconos: fijos(),
+    etiqueta: pantalla === "direccion" ? "DIRECCIÓN" : "ESPACIO DE TRABAJO", enlaces, pendientes: total, pendientesIncompletos: incompleto, iconos: fijos(),
     colorLogo,
   }, sinCache);
 }
