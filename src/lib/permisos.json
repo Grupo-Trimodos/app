@@ -1,5 +1,5 @@
 {
-  "_comentario": "Catálogo ÚNICO de áreas y permisos. Cada función nueva añade aquí su área y sus permisos: aparecen solos en el editor de perfiles y en el menú. Los mismos identificadores se usan en la base de datos (RLS) y en la API Python (requiere_permiso). «de_puesto»: permiso para el trabajo propio (fichar, su camión, la flota…); solo pone su área en el menú si viene de los perfiles de la persona, no por ser superadministrador. Los demás son de gestión o dirección.",
+  "_comentario": "Catálogo ÚNICO de áreas y permisos. Cada función nueva añade aquí su área y sus permisos: aparecen solos en el editor de perfiles y en el menú. Los mismos identificadores se usan en la base de datos (RLS) y en la API Python (requiere_permiso). «de_puesto»: permiso para el trabajo propio (fichar, su camión, la flota…); solo pone su área en el menú si viene de los perfiles de la persona, no por ser superadministrador. Los demás son de gestión o dirección. «en_pausa»: área apagada en esta fase (piloto de fichaje, vacaciones, almacén y automatizaciones; decisión de Félix 02-12-2026): no sale en el menú ni se puede abrir, ni siquiera el superadministrador; se vuelve a encender quitando la marca.",
   "areas": [
     {"id":"perfil", "nombre":"Mi perfil", "ruta":"/perfil", "descripcion":"Consultar la ficha propia y su equipo.", "permisos":[{"id":"perfil.ver", "nombre":"Acceso directo a su propio perfil", "de_puesto":true}]},
     {
@@ -11,7 +11,7 @@
       ]
     },
     {
-      "id": "transporte", "nombre": "Chóferes y vehículos", "ruta": "/transporte",
+      "id": "transporte", "en_pausa": true, "nombre": "Chóferes y vehículos", "ruta": "/transporte",
       "descripcion": "Consulta en directo de los chóferes y vehículos de Odoo.",
       "permisos": [
         { "id": "transporte.ver", "nombre": "Consultar la flota propia y sus conductores asignados en Odoo (todas las empresas configuradas y todos los centros)" },
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "id": "flota", "nombre": "Centro de flota", "ruta": "/flota",
+      "id": "flota", "en_pausa": true, "nombre": "Centro de flota", "ruta": "/flota",
       "descripcion": "Ubicación, actividad, combustible y recorridos de los vehículos conectados a Movildata.",
       "permisos": [
         { "id": "flota.ver", "nombre": "Ver posición y actividad de toda la flota de Movildata (todos los centros)", "de_puesto": true }
@@ -48,7 +48,7 @@
       ]
     },
     {
-      "id": "viajes", "nombre": "Mis viajes", "ruta": "/viajes",
+      "id": "viajes", "en_pausa": true, "nombre": "Mis viajes", "ruta": "/viajes",
       "descripcion": "Las órdenes de transporte del chófer (de Odoo) para marcar la llegada, la carga y la descarga. Los pasos se guardan solo en la app.",
       "permisos": [
         { "id": "viajes.usar", "nombre": "Ver sus órdenes de transporte y marcar carga y descarga", "de_puesto": true },
@@ -74,7 +74,7 @@
       ]
     },
     {
-      "id": "equipos", "nombre": "Equipos", "ruta": "/equipos",
+      "id": "equipos", "en_pausa": true, "nombre": "Equipos", "ruta": "/equipos",
       "descripcion": "Grupos de trabajo de personas de cualquier centro o zona. Sirven para organizarse; no dan permisos sobre nadie.",
       "permisos": [
         { "id": "equipos.crear", "nombre": "Crear equipos y gestionar los suyos (renombrar, archivar, añadir y quitar personas de cualquier centro)" },
@@ -82,7 +82,7 @@
       ]
     },
     {
-      "id": "calendario", "nombre": "Calendario", "ruta": "/calendario",
+      "id": "calendario", "en_pausa": true, "nombre": "Calendario", "ruta": "/calendario",
       "descripcion": "Tus notas, las fechas señaladas de la empresa, tus vacaciones aprobadas y, si entras con Microsoft, tu Outlook.",
       "permisos": [
         { "id": "calendario.usar", "nombre": "Usar su calendario: apuntar sus notas y ver las fechas señaladas que le tocan", "de_puesto": true },
@@ -97,21 +97,21 @@
       ]
     },
     {
-      "id": "ropa", "nombre": "Mi ropa", "ruta": "/ropa",
+      "id": "ropa", "en_pausa": true, "nombre": "Mi ropa", "ruta": "/ropa",
       "descripcion": "Tu ropa de cada temporada (dos mudas), tus tallas y los cambios por rotura, talla o pérdida. La gestión está en Seguridad.",
       "permisos": [
         { "id": "ropa.pedir", "nombre": "Recibir su ropa de cada temporada, apuntar sus tallas y pedir cambios", "de_puesto": true }
       ]
     },
     {
-      "id": "incidencias", "nombre": "Incidencias", "ruta": "/incidencias",
+      "id": "incidencias", "en_pausa": true, "nombre": "Incidencias", "ruta": "/incidencias",
       "descripcion": "Avisa de un accidente, un incidente o una avería y sigue en qué estado está.",
       "permisos": [
         { "id": "incidencias.reportar", "nombre": "Reportar incidencias y ver las suyas", "de_puesto": true }
       ]
     },
     {
-      "id": "seguridad", "nombre": "Seguridad", "ruta": "/seguridad",
+      "id": "seguridad", "en_pausa": true, "nombre": "Seguridad", "ruta": "/seguridad",
       "descripcion": "Caducidades de vehículos y personas, carretillas y traspaletas, inspecciones de almacén, incidencias y ropa de trabajo y EPIs.",
       "permisos": [
         { "id": "seguridad.ver", "nombre": "Ver el panel de seguridad de todos los centros (caducidades, equipos, inspecciones e incidencias)" },

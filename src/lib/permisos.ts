@@ -2,7 +2,7 @@ import catalogo from "./permisos.json";
 
 /** Catálogo de áreas y permisos (src/lib/permisos.json): única fuente para el menú, el editor de perfiles y las comprobaciones. */
 export type Permiso = { id: string; nombre: string; de_puesto?: boolean };
-export type Area = { id: string; nombre: string; ruta: string; descripcion: string; permisos: Permiso[] };
+export type Area = { id: string; nombre: string; ruta: string; descripcion: string; permisos: Permiso[]; en_pausa?: boolean };
 
 export const AREAS: Area[] = catalogo.areas;
 export const TODOS_LOS_PERMISOS = AREAS.flatMap((a) => a.permisos.map((p) => p.id));
@@ -11,6 +11,10 @@ const VALIDOS = new Set(TODOS_LOS_PERMISOS);
 export const esPermiso = (p: string) => VALIDOS.has(p);
 /** Permisos para el trabajo propio (fichar, su camión, la flota…): solo cuentan para el menú si vienen de sus perfiles. */
 export const DE_PUESTO = new Set(AREAS.flatMap((a) => a.permisos.filter((p) => p.de_puesto).map((p) => p.id)));
+
+/** Permisos de las áreas apagadas en esta fase («en_pausa» en permisos.json): no cuentan para nadie, tampoco para el
+ *  superadministrador. Los perfiles los conservan, así que al quitar la marca vuelve todo como estaba. */
+export const EN_PAUSA = new Set(AREAS.filter((a) => a.en_pausa).flatMap((a) => a.permisos.map((p) => p.id)));
 
 /** Permisos de un área (para saber si alguien la ve). */
 export const permisosDe = (area: string) => AREAS.find((a) => a.id === area)?.permisos.map((p) => p.id) ?? [];

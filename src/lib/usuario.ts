@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { AREAS, DE_PUESTO, RANGO_PANTALLA, TODOS_LOS_PERMISOS, type Pantalla } from "@/lib/permisos";
+import { AREAS, DE_PUESTO, EN_PAUSA, RANGO_PANTALLA, TODOS_LOS_PERMISOS, type Pantalla } from "@/lib/permisos";
 
 export type Perfil = {
   id: string;
@@ -27,8 +27,9 @@ export const usuarioActual = cache(async function usuarioActual() {
       .returns<{ perfiles: { pantalla: Pantalla | null } | null }[]>(),
   ]);
   /** Los de sus perfiles: dicen qué hace en su puesto (un superadministrador puede todo, pero no por eso conduce). */
-  const propios = new Set<string>(!perfil?.activo ? [] : ((lista as string[] | null) ?? []));
-  const permisos = perfil?.activo && perfil.es_admin ? new Set<string>(TODOS_LOS_PERMISOS) : propios;
+  // Las áreas en pausa en esta fase no cuentan para nadie (ni para el superadministrador): ni menú ni páginas.
+  const propios = new Set<string>(!perfil?.activo ? [] : ((lista as string[] | null) ?? []).filter((p) => !EN_PAUSA.has(p)));
+  const permisos = perfil?.activo && perfil.es_admin ? new Set<string>(TODOS_LOS_PERMISOS.filter((p) => !EN_PAUSA.has(p))) : propios;
   /** ¿Tiene alguno de estos permisos? */
   const puede = (...ps: string[]) => ps.some((p) => permisos.has(p));
   /** ¿Tiene alguno de estos permisos en sus perfiles? Para lo personal del puesto: su camión, su documentación. */
