@@ -467,7 +467,8 @@ def test_todas_las_rutas_exigen_sesion_salvo_health_y_argon():
     for r in rutas:
         if r.path.startswith("/api/argon/"):
             continue  # proceso ARGON: lo llama n8n con su propia clave (ARGON_CLAVE); se comprueba abajo
-        if r.path == "/api/automatizaciones/stock/correo":
+        if r.path in ("/api/automatizaciones/stock/correo", "/api/automatizaciones/pr/resumen",
+                      "/api/automatizaciones/pr/sharepoint/resultado"):
             continue  # correo del buzón del almacén: lo manda n8n con su clave (STOCK_CORREO_CLAVE); se comprueba abajo
         assert r.path.split("/")[2] in ("deca", "rrhh", "chofer", "flota", "odoo", "automatizaciones"), r.path
         deps = [d.call for d in r.dependant.dependencies]
@@ -491,6 +492,15 @@ def test_correo_de_stock_exige_su_clave(monkeypatch):
     assert c.post("/api/automatizaciones/stock/correo", json={}).status_code == 401              # sin clave configurada: cerrado
     monkeypatch.setenv("STOCK_CORREO_CLAVE", "una-clave-larga")
     assert c.post("/api/automatizaciones/stock/correo", json={}, headers={"X-Clave": "otra"}).status_code == 401
+
+
+def test_pr_de_n8n_exige_su_clave(monkeypatch):
+    c = _cliente()
+    monkeypatch.delenv("PR_AVISOS_CLAVE", raising=False)
+    assert c.get("/api/automatizaciones/pr/resumen").status_code == 401
+    monkeypatch.setenv("PR_AVISOS_CLAVE", "una-clave-larga")
+    assert c.get("/api/automatizaciones/pr/resumen", headers={"X-Clave": "otra"}).status_code == 401
+    assert c.post("/api/automatizaciones/pr/sharepoint/resultado", json={"resultados": []}, headers={"X-Clave": "otra"}).status_code == 401
 
 
 def test_sesion_obligatoria_y_valida(supabase):

@@ -31,6 +31,10 @@ ESCRITURAS_APP = {
     ("hr.leave", "create"),            # ausencia aprobada → solicitud en Odoo
     ("ir.attachment", "create"),       # Autorización expresa de Félix, 02-12-2026: Stock Burriana, adjuntos STOCK-… de STINSA
     ("ir.attachment", "write"),        # ídem: solo cambiar el contenido de esos adjuntos (adjunto_stock)
+    # Autorización expresa de Félix, 02-12-2026: PR de SAICA, la lista de la app antigua, solo por odoo_pr y en STINSA
+    ("sale.order", "create"), ("sale.order", "write"), ("sale.order", "action_confirm"), ("sale.order", "action_unlock"),
+    ("sale.order.line", "write"), ("project.task", "fill_checkpoints"), ("tms.package", "create"),
+    ("tms.equipment", "create"), ("ir.sequence", "next_by_code"),
 }
 CAMPOS_DECA = {"goods_id", "number_of_packages", "euro_pallet_qty", "shipping_weight"}
 INFORME_DECA = "tms_reporting.tms_transportation_order"
@@ -56,7 +60,7 @@ def test_los_metodos_de_lectura_no_esconden_ninguna_escritura():
     assert set(METODOS_LECTURA) == LECTURA
 
 
-@pytest.mark.parametrize("modelo", ["hr.department", "fleet.vehicle", "hr.payslip", "account.move.line", "tms.equipment", "stock.quant"])
+@pytest.mark.parametrize("modelo", ["hr.department", "fleet.vehicle", "hr.payslip", "account.move.line", "res.partner", "stock.quant"])
 def test_se_puede_leer_cualquier_modelo_pero_no_escribirlo(modelo):
     assert all(permitido(modelo, m) for m in LECTURA)
     assert not any(permitido(modelo, m) for m in ("create", "write", "unlink", "copy", "action_confirm", "toggle_active"))
@@ -93,6 +97,30 @@ def test_adjuntos_solo_los_de_stock_y_solo_por_su_via(monkeypatch):
 @pytest.mark.parametrize("lista", [set(ESCRITURAS), ARGON.PERMITIDO], ids=["app", "argon"])
 def test_nunca_se_borra_en_odoo(lista):
     assert not [c for c in lista if c[1] == "unlink"]
+
+
+def test_las_escrituras_de_pr_solo_van_por_su_via_y_en_stinsa(monkeypatch):
+    from servicios.odoo_client import PR_PERMITIDO, VIA_OBLIGATORIA
+    from servicios.pr import pr_odoo
+    assert pr_odoo.PERMITIDO is PR_PERMITIDO and not [c for c in PR_PERMITIDO if c[1] == "unlink"]
+    assert escrituras(PR_PERMITIDO) <= set(ESCRITURAS)
+    c = OdooClient(get_settings())
+    vistas = []
+    monkeypatch.setattr(c, "_login", lambda: 1)
+    monkeypatch.setattr(c, "_rpc", lambda s, m, args: vistas.append(args) or [{"id": 5, "res_model": "hr.employee"}])
+    for modelo, metodo in escrituras(PR_PERMITIDO) - {("tms.package", "write")}:
+        assert "pr" in VIA_OBLIGATORIA[(modelo, metodo)]
+        with pytest.raises(PermissionError):
+            c._call(modelo, metodo, [[1], {}])                              # fuera de odoo_pr, nunca
+    with pytest.raises(PermissionError):
+        c.odoo_pr("res.partner", "write", [[1], {"name": "x"}])
+    with pytest.raises(PermissionError):
+        c.odoo_pr("ir.attachment", "create", [{"name": "x", "res_model": "hr.employee", "res_id": 1, "datas": ""}])
+    with pytest.raises(PermissionError):
+        c.odoo_pr("ir.attachment", "write", [[5], {"datas": ""}])          # adjunto de una ficha de empleado
+    assert not [a for a in vistas if a[4] != "read"]
+    c.odoo_pr("sale.order", "action_unlock", [[3]])
+    assert vistas[-1][3:5] == ["sale.order", "action_unlock"] and vistas[-1][6]["context"]["allowed_company_ids"] == [1]
 
 
 def test_deca_solo_cambia_sus_cuatro_campos():

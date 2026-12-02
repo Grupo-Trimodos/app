@@ -132,7 +132,9 @@
       "descripcion": "Herramientas automáticas con datos oficiales: revisión del precio del transporte por gasóleo.",
       "permisos": [
         { "id": "automatizaciones.gasoleo", "nombre": "Calcular la revisión del precio del transporte por gasóleo (precios del Ministerio)" },
-        { "id": "automatizaciones.stock_burriana", "nombre": "Stock del almacén de Burriana: entradas, salidas, palets, inventario y clientes" }
+        { "id": "automatizaciones.stock_burriana", "nombre": "Stock del almacén de Burriana: entradas, salidas, palets, inventario y clientes" },
+        { "id": "automatizaciones.pr_oficina", "nombre": "Oficina y Almacén Sevilla: PR de SAICA (viajes, pendientes, stock, tren y bobinas)" },
+        { "id": "automatizaciones.pr_carga", "nombre": "Carga de PR: registrar un viaje con la foto del albarán (chóferes)" }
       ]
     },
     {

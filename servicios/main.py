@@ -143,6 +143,7 @@ async def security_headers(request: Request, call_next):
 # Fichaje y ausencias (envío a Odoo) y datos de Movildata para chóferes.
 from . import chofer, direccion, flota, gasoleo, organizacion, rrhh, sincronizacion  # noqa: E402
 from .stock import stock_api  # noqa: E402
+from .pr import pr_api  # noqa: E402
 
 rrhh._odoo_factory = get_odoo
 app.include_router(rrhh.router)
@@ -154,6 +155,24 @@ app.include_router(direccion.router)
 app.include_router(gasoleo.router)   # Automatizaciones: precios del gasóleo del Ministerio
 app.include_router(stock_api.router)  # Automatizaciones: Stock del almacén de Burriana (permiso automatizaciones.stock_burriana)
 app.include_router(stock_api.correo)  # sus correos entrantes, que manda n8n con su clave (STOCK_CORREO_CLAVE)
+app.include_router(pr_api.router)     # Automatizaciones: carga de PR de SAICA (chóferes y oficina)
+app.include_router(pr_api.oficina)    # Oficina y Almacén Sevilla (permiso automatizaciones.pr_oficina)
+app.include_router(pr_api.n8n)        # resumen de la mañana y resultado de SharePoint: n8n con su clave (PR_AVISOS_CLAVE)
+
+
+@app.middleware("http")
+async def lote_pr(request, call_next):
+    """PR: todo lo que una petición sube a SharePoint sin correo sale en UNA llamada a n8n, al terminar la petición."""
+    if not request.url.path.startswith("/api/automatizaciones/pr/"):
+        return await call_next(request)
+    from starlette.concurrency import run_in_threadpool
+    pendiente: list[dict] = []
+    marca = pr_api._LOTE.set(pendiente)
+    try:
+        return await call_next(request)
+    finally:
+        pr_api._LOTE.reset(marca)
+        await run_in_threadpool(pr_api.vaciar_lote, pendiente)
 
 # Proceso ARGON (Excel de Carburos → pedidos en Odoo 18). Protegido por su propia clave (ARGON_CLAVE).
 from .argon import argon_api  # noqa: E402

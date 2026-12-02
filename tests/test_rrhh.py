@@ -1,5 +1,6 @@
 """Fichaje, ausencias y chófer: envío a Odoo con los permisos del propio usuario (Supabase simulado)."""
 import re
+from pathlib import Path
 
 import httpx
 import pytest
@@ -425,11 +426,13 @@ def test_sin_clave_de_servidor_la_sincronizacion_lo_explica(entorno, monkeypatch
 # ------------------------------------------------------------------ cuadro de mando de dirección (Odoo, solo totales)
 
 def test_cuadro_de_mando_nunca_escribe_en_odoo():
-    from servicios.odoo_client import ESCRITURAS
-    # CRM, ventas, facturas, apuntes y analítica: solo se leen (y el cuadro solo pide totales agrupados)
+    from servicios.odoo_client import ESCRITURAS, VIA_OBLIGATORIA
+    # CRM, ventas, facturas, apuntes y analítica: solo se leen (y el cuadro solo pide totales agrupados). Los pedidos de
+    # PR de SAICA (autorizados por Félix el 02-12-2026) solo se escriben por OdooClient.odoo_pr, que el cuadro no usa.
     solo_lectura = ("crm.lead", "account.move", "sale.order", "sale.order.line", "account.move.line",
                     "account.analytic.account", "account.analytic.tag")
-    assert not any(mod in solo_lectura for mod, _ in ESCRITURAS)
+    assert not any(mod in solo_lectura and VIA_OBLIGATORIA.get((mod, m)) != {"pr"} for mod, m in ESCRITURAS)
+    assert "odoo_pr" not in (Path(__file__).resolve().parent.parent / "servicios/direccion.py").read_text(encoding="utf-8")
 
 
 def test_cuadro_de_mando_exige_su_permiso_y_resume_por_empresa(entorno):
