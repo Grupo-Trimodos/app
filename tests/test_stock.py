@@ -216,6 +216,13 @@ def test_store_odoo_adjuntos():
     assert [(f["nombre"], base64.b64decode(f["b64"])) for f in fotos] == [("01 KK-100.jpg", b"abcd")]
 
 
+@pytest.fixture(autouse=True)
+def direcciones(monkeypatch):
+    monkeypatch.setenv("STOCK_CORREO_PARA", "oficina@ejemplo.test")
+    monkeypatch.setenv("STOCK_INVENTARIO_PARA", "trafico@ejemplo.test,oficina@ejemplo.test")
+    monkeypatch.setenv("STOCK_AVISO_PARA", "trafico@ejemplo.test,oficina@ejemplo.test")
+
+
 # ---- API de punta a punta ---------------------------------------------------------------------------------------------
 
 @pytest.fixture
@@ -391,12 +398,12 @@ def test_enviar_n8n_solo_en_real(monkeypatch):
     monkeypatch.setattr(A, "real", lambda: False)
     assert A.enviar_n8n({"evento": "x"}) is False and enviado == []
     monkeypatch.setattr(A, "real", lambda: True)
-    monkeypatch.delenv("STOCK_CORREO_PARA", raising=False)
+    monkeypatch.delenv("STOCK_CORREO_PARA", raising=False)   # sin dirección configurada no hay correo por defecto
     assert A.enviar_n8n({"evento": "x"}) is True
-    assert enviado[0][1]["para"] == "carmelomartinez@stinsa.com" and enviado[0][2] == {"X-Clave": "clave"}
-    monkeypatch.setenv("STOCK_CORREO_PARA", "traficolevante@stinsa.com")
+    assert enviado[0][1]["para"] == "" and enviado[0][2] == {"X-Clave": "clave"}
+    monkeypatch.setenv("STOCK_CORREO_PARA", "trafico@ejemplo.test")
     A.enviar_n8n({"evento": "y"})
-    assert enviado[1][1]["para"] == "traficolevante@stinsa.com"
+    assert enviado[1][1]["para"] == "trafico@ejemplo.test"
 
 
 def test_excel_libro_vacio():
@@ -644,16 +651,16 @@ def test_aliplast_inventario_control_y_aviso_de_llegada(cliente, enviados):
     assert cierre["enviado"] and enviados[-1]["evento"] == "control_cerrado" and len(cierre["control"]["bajas"]) == 1
     assert [p["sscc"] for p in cliente.get("/api/automatizaciones/stock/stock").json()["palets"]] == ["LP260000001", "LP260000002"]
     assert cliente.post(f"/api/automatizaciones/stock/controles/{c['id']}/palet", json={"sscc": "LP26-0000004"}).status_code == 409   # cerrado
-    # aviso de llegada: va a traficolevante y a Carmelo (no al cliente), con el contacto indicado, la documentación adjunta y listo para reenviar
+    # aviso de llegada: va a tráfico y oficina (no al cliente), con el contacto indicado, la documentación adjunta y listo para reenviar
     assert cliente.post("/api/automatizaciones/stock/clientes", json={"codigo": "ALIPLAST", "nombre": "Aliplast Iberia, S.L.U.", "aviso_llegada": {"activo": True, "correo": "contacto@aliplast.test", "contacto": "Marta"}}).status_code == 200
     e = cliente.post("/api/automatizaciones/stock/entradas", json={"cliente": "ALIPLAST", "fotos": [FOTO], "confirmado": True,
                      "albaran": {"numero": "DDT26-012082", "fecha": "2026-11-18", "total_palets": 1, "total_kg": 376,
                                  "lineas": [{"ref": "F05182S", "descripcion": "Film", "palets": 1, "kg": 376, "lote": "P03-015457"}], "dudas": []}}).json()
     assert cliente.post(f"/api/automatizaciones/stock/entradas/{e['id']}/palet", json={"sscc": "LP26-0000010", "ref": "F05182S", "lote": "P03-015457", "kg": 376}).status_code == 200
     out = _cerrar(cliente, e['id'], {"confirmado": True}).json()
-    assert out["aviso_cliente"]["creado"] is True and "traficolevante@stinsa.com" in out["aviso_cliente"]["para"]
+    assert out["aviso_cliente"]["creado"] is True and "trafico@ejemplo.test" in out["aviso_cliente"]["para"]
     av = [x for x in enviados if x["evento"] == "aviso_llegada"][-1]
-    assert "enviar" not in av and "buzon" not in av and "traficolevante@stinsa.com" in av["para"] and "carmelomartinez@stinsa.com" in av["para"]
+    assert "enviar" not in av and "buzon" not in av and "trafico@ejemplo.test" in av["para"] and "oficina@ejemplo.test" in av["para"]
     assert "contacto@aliplast.test" in av["html"] and "PARA REENVIAR" in av["html"] and av["asunto"].startswith("Para reenviar a")
     assert "DDT26-012082" in av["html"] and "Marta" in av["html"] and len(av["archivos"]) == 1 and av["archivos"][0]["sharepoint"] is False
 
@@ -701,7 +708,7 @@ def test_repetido_no_hace_sobrar_al_siguiente_e_incidencia_en_el_correo(cliente,
 
 def test_ubicacion_en_la_entrada_el_stock_y_la_salida(cliente, enviados):
     """La ubicación se informa al meter palets (y se mantiene hasta cambiarla); después sale en el stock, en la lista de palets
-    disponibles de una salida y en cada palet cargado. El inventario va a traficolevante y Carmelo."""
+    disponibles de una salida y en cada palet cargado. El inventario va a tráfico y oficina."""
     ident = cliente.post("/api/automatizaciones/stock/inventario", json={"cliente": "ALIPLAST", "fecha_entrada": "2026-11-01"}).json()["id"]
     alta = lambda cod, ubic: cliente.post(f"/api/automatizaciones/stock/entradas/{ident}/palet", json={"sscc": cod, "ref": "F05182S", "lote": "L1", "kg": 100, "ubicacion": ubic}).json()
     assert alta("LP26-2000001", " e1 ")["palet"]["ubicacion"] == "E1"
@@ -713,7 +720,7 @@ def test_ubicacion_en_la_entrada_el_stock_y_la_salida(cliente, enviados):
     alta("LP26-2000004", "")               # sin informar: queda sin ubicación
     _cerrar(cliente, ident, {})
     env = enviados[-1]
-    assert env["evento"] == "inventario_cerrado" and env["para"] == "traficolevante@stinsa.com,carmelomartinez@stinsa.com"
+    assert env["evento"] == "inventario_cerrado" and env["para"] == "trafico@ejemplo.test,oficina@ejemplo.test"
     assert "E1 (2)" in env["html"] and "S3 (1)" in env["html"] and "sin ubicación (1)" in env["html"]
     st = cliente.get("/api/automatizaciones/stock/stock").json()
     assert [(u["ubicacion"], u["palets"]) for u in st["resumen"][0]["ubicaciones"]] == [("E1", 2), ("S3", 1), ("sin ubicación", 1)]

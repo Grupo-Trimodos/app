@@ -88,15 +88,15 @@ def ahora() -> str:
 
 
 def destinatarios() -> str:
-    """A quién va el correo de cada entrada y salida. Primero Carmelo (pruebas); luego traficolevante@stinsa.com
+    """A quién va el correo de cada entrada y salida (las direcciones, solo en las variables de Vercel; nunca en git).
     (variable STOCK_CORREO_PARA; varias direcciones separadas por coma)."""
-    return os.environ.get("STOCK_CORREO_PARA", "carmelomartinez@stinsa.com")
+    return os.environ.get("STOCK_CORREO_PARA", "")
 
 
 def destinatarios_inventario() -> str:
     """A quién va el correo de la entrada manual de inventario y de los controles de inventario: la oficina
-    (traficolevante@ y Carmelo). Variable STOCK_INVENTARIO_PARA (varias direcciones separadas por coma)."""
-    return os.environ.get("STOCK_INVENTARIO_PARA", "traficolevante@stinsa.com,carmelomartinez@stinsa.com")
+    (tráfico y oficina). Variable STOCK_INVENTARIO_PARA (varias direcciones separadas por coma)."""
+    return os.environ.get("STOCK_INVENTARIO_PARA", "")
 
 
 LIMITE_ENVIO = 6_000_000   # bytes (base64) por llamada a n8n; su webhook rechaza cuerpos de más de 16 MB (sin dejar ni rastro de ejecución)
@@ -797,11 +797,11 @@ def _cuerpo_aviso_llegada(e: dict, cli: dict) -> str:
             f"<p style='{estilo}'>Un saludo,<br>Almacén STINSA · Burriana</p>")
 
 
-PARA_AVISO_INTERNO = "traficolevante@stinsa.com,carmelomartinez@stinsa.com"   # a quién va el aviso para reenviar al cliente (STOCK_AVISO_PARA)
+PARA_AVISO_INTERNO = ""   # a quién va el aviso para reenviar al cliente (STOCK_AVISO_PARA)
 
 
 def _aviso_llegada(store, e: dict) -> dict:
-    """Aviso de llegada para el cliente. No se le escribe directamente: se manda a traficolevante@ y a Carmelo con el mensaje
+    """Aviso de llegada para el cliente. No se le escribe directamente: se manda a tráfico y oficina (STOCK_AVISO_PARA) con el mensaje
     ya redactado y la documentación del transporte adjunta, y quien lo revisa lo reenvía al contacto del cliente.
     Solo si el cliente lo tiene activado."""
     cli = _cliente_de(store, e) or {}
