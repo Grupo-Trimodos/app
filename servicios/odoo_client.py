@@ -649,6 +649,15 @@ class OdooClient:
             ("empresa", "company_id"), ("area", "department_id"), ("ubicacion", "work_location_id"),
             ("puesto", "job_id"), ("responsable", "parent_id"))}
 
+    def empleados_por_puesto(self, puestos: list[str]) -> list[dict]:
+        """Fichas activas con esos puestos, para darlas de alta en la app (scripts/alta_almacen.py). Solo lectura y solo
+        lo justo para crear la cuenta: id, nombre, empresa, departamento, puesto y credencial («barcode»). Nada personal."""
+        filas = self._call(EMPLOYEE_MODEL, "search_read", [[["active", "=", True], ["job_id.name", "in", list(puestos)]]],
+                           {"fields": ["name", "company_id", "department_id", "job_id", "barcode"], "order": "name", "limit": 500})
+        return [{"empleado_id": e["id"], "nombre": (e.get("name") or "").strip(), "empresa": _m2o(e.get("company_id"))[1],
+                 "departamento": _m2o(e.get("department_id"))[1], "puesto": _m2o(e.get("job_id"))[1],
+                 "credencial": (e.get("barcode") or "").strip() or None} for e in filas]
+
     def organigrama(self, empresas: list[int]) -> list[dict]:
         """Organigrama para los perfiles y el alcance (solo lectura): una fila por ficha activa de esas empresas, con su
         empresa, departamento (nombre completo), puesto, gerente y ubicación. Nunca datos personales ni de nómina."""
