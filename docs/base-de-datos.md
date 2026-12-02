@@ -30,3 +30,22 @@ corrigió), `chofer_zona.asignado_por` y `asignado_en`, `tallas_ropa.actualizado
 - **Variables de la API Python** `SUPABASE_URL` y `SUPABASE_ANON_KEY`: si existen, la API las usa en lugar de las
   `NEXT_PUBLIC_SUPABASE_*` de la web (las pruebas las usan). En producción no deben ponerse, para que web y API usen
   el mismo Supabase.
+
+## Auditoría del 2-12-2026 (fase 0: higiene)
+
+Diagnóstico completo y plan por fases en el documento «Auditoría del backend y modelo de datos». La fase 0 no cambia
+cómo funciona nada:
+
+- **`20261202120000_higiene_base_datos.sql`:** política explícita de «solo el servidor» en `microsoft_tokens` y
+  `outlook_eventos` (ya no tenían permisos para nadie con sesión), 5 índices de claves foráneas y una nota en las 16
+  funciones con permisos elevados que se llaman con sesión. Se revisaron una a una: todas comprueban por dentro quién
+  llama y la web las usa con la sesión de la persona, así que no se les quita el acceso. El aviso de Supabase sobre
+  ellas seguirá saliendo; es esperado.
+- **`20261125150000_color_logo.sql`** se aplica a la vez (estaba en el repo y no en la base).
+- **Historial de migraciones:** las 30 primeras se aplicaron con el conector de Supabase, que anotó como versión la hora
+  del momento y no la del archivo. `supabase/reparaciones/20261202_alinear_versiones.sql` lo corrige una vez.
+- **Desde ahora, al aplicar una migración** con el conector de Supabase, usar como nombre la parte del archivo sin la
+  fecha y, si la versión anotada no coincide con la del archivo, renombrar el archivo con la versión anotada (no se
+  cambia su contenido). Así el repo y la base dicen lo mismo.
+- **A mano en Supabase** (no se hace con SQL): Authentication → Attack Protection → activar la protección de contraseñas
+  filtradas.
