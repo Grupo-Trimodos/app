@@ -48,6 +48,10 @@ cambiar una función.
    organigrama de Odoo (puesto → perfil, gerente → responsable en cascada; `docs/acceso-y-perfiles.md`).
    Autorizado por Félix el 25-11-2026: cada persona elige el color de su logo en «Mi perfil»
    (`src/app/LogoTrimodos.tsx`, `public.preferencias_usuario`).
+   Autorizado por Félix el 02-12-2026: migrar a esta app las automatizaciones de la app antigua (`trimodos-conductores`:
+   Stock Burriana, Oficina y Almacén Sevilla con el PR de SAICA, y la carga de PR de los chóferes) con todas sus
+   funciones, y sus escrituras en Odoo: adjuntos (Stock) y pedidos, líneas, bultos, contenedores y adjuntos (PR). Cada
+   escritura entra en la lista cerrada con su prueba; la app antigua sigue funcionando hasta que esta haga lo mismo.
 
 ## Stack
 - Web: Next.js 16 (App Router, `src/`), TypeScript, CSS propio (`src/app/globals.css`, `src/app/shell.css`). Next 16 usa
