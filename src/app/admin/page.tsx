@@ -28,7 +28,8 @@ const POR_PAGINA = 50;
 const entraCon = (email: string | null) => (email?.toLowerCase().endsWith("@grupotrimodos.com") ? "Microsoft" : "Google");
 const acceso = (u: Fila) => (u.codigo ? `Código ${u.codigo} + PIN` : `${entraCon(u.email)} · ${u.email ?? ""}`);
 
-/** Puesto y centro. Al dar de alta, los dos son obligatorios: sin centro, ningún responsable recibe sus solicitudes. */
+/** Puesto y centro. Al dar de alta, el puesto es obligatorio. El centro es opcional: quién aprueba a cada persona sale
+ *  del organigrama de Odoo (docs/acceso-y-perfiles.md); los centros de la fase previa se quitaron el 02-12-2026. */
 function ElegirPerfilCentro({ perfiles, centros, obligatorio = false, etiqueta = "Perfil", id }: {
   perfiles: PerfilRol[]; centros: Centro[]; obligatorio?: boolean; etiqueta?: string; id: string;
 }) {
@@ -43,7 +44,7 @@ function ElegirPerfilCentro({ perfiles, centros, obligatorio = false, etiqueta =
     <div>
       <label htmlFor={`${id}-centro`}>Centro</label>
       <select id={`${id}-centro`} name="centro" defaultValue="">
-        <option value="">{obligatorio ? "Elige… (Administrador: ninguno)" : "Sin centro (todos los centros)"}</option>
+        <option value="">Sin centro</option>
         {centros.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
       </select>
     </div>

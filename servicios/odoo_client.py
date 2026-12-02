@@ -59,7 +59,50 @@ ESCRITURAS = {
     (ATTENDANCE_MODEL, "create"): "Fichaje: abrir la asistencia de un empleado (employee_id, check_in), vía abrir_asistencia",
     (ATTENDANCE_MODEL, "write"): "Fichaje: cerrar la asistencia abierta de ese empleado (solo check_out), vía cerrar_asistencia",
     (LEAVE_MODEL, "create"): "Ausencia aprobada en la app: crear su solicitud en Odoo (queda por validar allí), vía crear_ausencia",
+    # Autorizado por Félix el 02-12-2026 (migración de la app antigua): Stock Burriana guarda su estado y sus fotos
+    # como adjuntos «STOCK-…» de STINSA (res.company 1), igual que la app antigua, para que las dos vean lo mismo.
+    (ATTACHMENT_MODEL, "create"): "Stock Burriana: nuevo adjunto STOCK-… de STINSA (estado o foto), vía adjunto_stock",
+    (ATTACHMENT_MODEL, "write"): "Stock Burriana: cambiar el contenido de un adjunto STOCK-… de STINSA, vía adjunto_stock",
 }
+
+# Autorizado por Félix el 02-12-2026 (migración de la app antigua): PR de SAICA (Oficina y Almacén Sevilla y carga de PR
+# de los chóferes). Solo por OdooClient.odoo_pr, en STINSA, con la misma lista que tenía la app antigua (PR_PERMITIDO).
+ESCRITURAS.update({
+    ("sale.order", "create"): "PR SAICA: crear el pedido del mes (PR o BOBINAS) en STINSA, vía odoo_pr",
+    ("sale.order", "write"): "PR SAICA: añadir la línea del viaje al pedido del mes, vía odoo_pr",
+    ("sale.order", "action_confirm"): "PR SAICA: confirmar el pedido del mes recién creado, vía odoo_pr",
+    ("sale.order", "action_unlock"): "PR SAICA: desbloquear el pedido del mes para añadirle viajes, vía odoo_pr",
+    ("sale.order.line", "write"): "PR SAICA: corregir la línea de un viaje (referencia, coste de compra), vía odoo_pr",
+    ("project.task", "fill_checkpoints"): "PR SAICA: rellenar los puntos de carga y descarga de la orden, vía odoo_pr",
+    (PACKAGE_MODEL, "create"): "PR SAICA: el bulto del viaje (balas, peso, mercancía, contenedor), vía odoo_pr",
+    ("tms.equipment", "create"): "PR SAICA: dar de alta un contenedor que aún no existe, vía odoo_pr",
+    ("ir.sequence", "next_by_code"): "PR SAICA: siguiente número de bulto (tms.package), vía odoo_pr",
+})
+PR_PERMITIDO = frozenset({
+    ("sale.order", "search_read"), ("sale.order", "create"), ("sale.order", "write"), ("sale.order", "read"),
+    ("sale.order", "action_confirm"), ("sale.order", "action_unlock"),
+    ("sale.order.line", "search_read"), ("sale.order.line", "read"), ("sale.order.line", "write"),
+    ("project.task", "search_read"), ("project.task", "fill_checkpoints"),
+    (PACKAGE_MODEL, "search_read"), (PACKAGE_MODEL, "search_count"), (PACKAGE_MODEL, "create"), (PACKAGE_MODEL, "write"),
+    ("tms.equipment", "search_read"), ("tms.equipment", "create"),
+    ("fleet.vehicle", "search_read"), ("ir.sequence", "next_by_code"),
+    (ATTACHMENT_MODEL, "search_read"), (ATTACHMENT_MODEL, "create"), (ATTACHMENT_MODEL, "write"),
+})
+PR_EMPRESA = 1                                                   # STINSA
+PR_ADJUNTOS_EN = frozenset({"res.company", "project.task", "sale.order"})   # avisos y vagones, documentos, composición
+PR_CAMPOS_ADJUNTO = frozenset({"name", "res_model", "res_id", "datas", "mimetype", "type"})
+
+# Escrituras que SOLO pueden ir por su vía (stock = adjunto_stock, pr = odoo_pr): el resto del código no las puede usar.
+VIA_OBLIGATORIA = {
+    **{c: {"pr"} for c in ESCRITURAS if c[0] in ("sale.order", "sale.order.line", "tms.equipment", "ir.sequence")},
+    ("project.task", "fill_checkpoints"): {"pr"}, (PACKAGE_MODEL, "create"): {"pr"},
+    (ATTACHMENT_MODEL, "create"): {"stock", "pr"}, (ATTACHMENT_MODEL, "write"): {"stock", "pr"},
+}
+
+# Stock Burriana: los únicos adjuntos que la app puede crear o cambiar.
+STOCK_PREFIJO, STOCK_RES_MODEL, STOCK_EMPRESA = "STOCK-", "res.company", 1
+STOCK_CAMPOS_CREAR = frozenset({"name", "res_model", "res_id", "datas", "mimetype", "type"})
+STOCK_CAMPOS_CAMBIAR = frozenset({"datas", "mimetype"})
 
 
 def permitido(model: str, method: str) -> bool:
@@ -257,15 +300,54 @@ class OdooClient:
             self._uid = uid
         return self._uid
 
-    def _call(self, model: str, method: str, args: list, kwargs: dict | None = None):
-        if not permitido(model, method):
+    def _call(self, model: str, method: str, args: list, kwargs: dict | None = None, _via: str | None = None):
+        if not permitido(model, method) or _via not in VIA_OBLIGATORIA.get((model, method), {_via}):
             raise PermissionError(f"Operación no permitida: {model}.{method}")
         kwargs = dict(kwargs or {})
-        kwargs["context"] = {"allowed_company_ids": self.s.company_ids, "lang": "es_ES"}
+        empresas = [PR_EMPRESA] if _via == "pr" else self.s.company_ids
+        kwargs["context"] = {"allowed_company_ids": empresas, "lang": "es_ES", **({"tz": "Europe/Madrid"} if _via == "pr" else {})}
         uid = self._login()
         return self._rpc("object", "execute_kw", [self.s.odoo_db, uid, self.s.odoo_password, model, method, args, kwargs])
 
     # ---- operaciones permitidas ----------------------------------------------
+    def adjunto_stock(self, model: str, method: str, args: list, **kwargs):
+        """Stock Burriana (servicios/stock/stock_store.py): lee y guarda sus adjuntos «STOCK-…» de STINSA. Crear o cambiar
+        cualquier otro adjunto (otro nombre, otro registro, otros campos) se rechaza antes de llegar a Odoo."""
+        if model != ATTACHMENT_MODEL or method not in {"search_read", "create", "write"}:
+            raise PermissionError(f"Operación no permitida: {model}.{method}")
+        if method == "create":
+            v = args[0]
+            if not (set(v) <= STOCK_CAMPOS_CREAR and str(v.get("name", "")).startswith(STOCK_PREFIJO)
+                    and v.get("res_model") == STOCK_RES_MODEL and v.get("res_id") == STOCK_EMPRESA):
+                raise PermissionError("Stock: solo se crean adjuntos STOCK-… de STINSA")
+        elif method == "write":
+            ids, v = args
+            if not ids or not set(v) <= STOCK_CAMPOS_CAMBIAR:
+                raise PermissionError("Stock: solo se cambia el contenido de sus adjuntos")
+            previos = self._call(ATTACHMENT_MODEL, "read", [list(ids)], {"fields": ["name", "res_model", "res_id"]})
+            if len(previos) != len(ids) or not all(
+                    a["name"].startswith(STOCK_PREFIJO) and a["res_model"] == STOCK_RES_MODEL and a["res_id"] == STOCK_EMPRESA
+                    for a in previos):
+                raise PermissionError("Stock: ese adjunto no es suyo")
+        return self._call(model, method, args, kwargs, _via="stock")
+
+    def odoo_pr(self, model: str, method: str, args: list, **kwargs):
+        """PR de SAICA (servicios/pr/pr_odoo.py): solo la lista PR_PERMITIDO, en STINSA. Sus adjuntos, solo en la
+        empresa, en tareas o en pedidos, y sin tocar otros campos."""
+        if (model, method) not in PR_PERMITIDO:
+            raise PermissionError(f"Operación no permitida: {model}.{method}")
+        if model == ATTACHMENT_MODEL and method == "create":
+            v = args[0]
+            if not (set(v) <= PR_CAMPOS_ADJUNTO and v.get("res_model") in PR_ADJUNTOS_EN):
+                raise PermissionError("PR: adjunto fuera de su sitio")
+        elif model == ATTACHMENT_MODEL and method == "write":
+            if not set(args[1]) <= PR_CAMPOS_ADJUNTO - {"res_model", "res_id", "type"}:
+                raise PermissionError("PR: solo se cambia el nombre o el contenido de un adjunto")
+            previos = self._call(ATTACHMENT_MODEL, "read", [list(args[0])], {"fields": ["res_model"]})
+            if len(previos) != len(args[0]) or not all(a["res_model"] in PR_ADJUNTOS_EN for a in previos):
+                raise PermissionError("PR: ese adjunto no es de PR")
+        return self._call(model, method, args, kwargs, _via="pr")
+
     def find_transport_tasks(self, order_name: str, company_id: int) -> list[dict]:
         orders = self._call(
             ORDER_MODEL, "search_read", [[["name", "=", order_name], ["company_id", "=", company_id]]],
@@ -648,6 +730,15 @@ class OdooClient:
         return {etiqueta: (_m2o(f.get(campo))[1] if f.get(campo) else None) for etiqueta, campo in (
             ("empresa", "company_id"), ("area", "department_id"), ("ubicacion", "work_location_id"),
             ("puesto", "job_id"), ("responsable", "parent_id"))}
+
+    def empleados_por_puesto(self, puestos: list[str]) -> list[dict]:
+        """Fichas activas con esos puestos, para darlas de alta en la app (scripts/alta_almacen.py). Solo lectura y solo
+        lo justo para crear la cuenta: id, nombre, empresa, departamento, puesto y credencial («barcode»). Nada personal."""
+        filas = self._call(EMPLOYEE_MODEL, "search_read", [[["active", "=", True], ["job_id.name", "in", list(puestos)]]],
+                           {"fields": ["name", "company_id", "department_id", "job_id", "barcode"], "order": "name", "limit": 500})
+        return [{"empleado_id": e["id"], "nombre": (e.get("name") or "").strip(), "empresa": _m2o(e.get("company_id"))[1],
+                 "departamento": _m2o(e.get("department_id"))[1], "puesto": _m2o(e.get("job_id"))[1],
+                 "credencial": (e.get("barcode") or "").strip() or None} for e in filas]
 
     def organigrama(self, empresas: list[int]) -> list[dict]:
         """Organigrama para los perfiles y el alcance (solo lectura): una fila por ficha activa de esas empresas, con su

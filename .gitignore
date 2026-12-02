@@ -32,3 +32,6 @@ htmlcov/
 
 # Documentos generados
 *.pdf
+
+# Altas con códigos y PIN (solo en el ordenador de quien las crea)
+altas-*.csv

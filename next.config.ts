@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
       beforeFiles: [
         { source: "/deca", destination: "/deca/index.html" },   // index.html redirige solo a /deca/
         { source: "/deca/", destination: "/deca/index.html" },
+        // Stock Burriana y PR de SAICA son una app de móvil traída de la app antigua (public/almacen), no una página de Next.
+        { source: "/automatizaciones/stock-burriana", destination: "/almacen/index.html" },
+        { source: "/automatizaciones/oficina-sevilla", destination: "/almacen/index.html" },
+        { source: "/automatizaciones/almacen-sevilla", destination: "/almacen/index.html" },
+        { source: "/automatizaciones/carga-pr", destination: "/almacen/index.html" },
       ],
       afterFiles: [
         { source: "/api/deca/:path*", destination: PY ? `${PY}/api/deca/:path*` : "/api/" },

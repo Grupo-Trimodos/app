@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="/deca/favicon.png?v=2">
+<link rel="apple-touch-icon" href="/deca/icons/apple-touch-icon.png?v=2">
+<title>Almacén y oficina · Grupo Trimodos</title>
+<link rel="preload" href="/deca/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/deca/marca.css">
+<link rel="stylesheet" href="/deca/cabecera.css">
+<link rel="stylesheet" href="/almacen/styles.css">
+</head>
+<body data-seccion="automatizaciones">
+<!-- Herramientas de almacén y oficina traídas de la app antigua. La cabecera y el menú son los de la app (/deca/cabecera.js). -->
+<script src="/almacen/trimodos-loader.js"></script>
+<div id="cabecera"></div>
+<div id="pagina">
+<div id="err" class="banner bad" role="alert" hidden></div>
+
+<!-- Menú de herramientas de almacén y oficina -->
+<main id="s-menu" class="screen" hidden>
+  <h1>Almacén y oficina</h1>
+  <button id="btn-pr" class="btn primary">Carga de PR · foto del albarán</button>
+  <button id="btn-pr-oficina" class="btn secondary">Oficina Sevilla</button>
+  <button id="btn-pr-almacen" class="btn secondary">Almacén Sevilla</button>
+  <button id="btn-stock" class="btn secondary">Oficina Burriana</button>
+  <a class="btn ghost" href="/automatizaciones">Volver a herramientas</a>
+</main>
+
+<!-- PR 1: foto del albarán -->
+<main id="s-pr-foto" class="screen" hidden>
+  <h1>Carga de PR</h1>
+  <p class="hint">Haz una foto al albarán entero, de frente y con luz. Se leen los datos solos y los revisas antes de guardar.</p>
+  <label class="btn primary huge" for="pr-camara">Hacer foto del albarán</label>
+  <input id="pr-camara" class="oculto" type="file" accept="image/*" capture="environment">
+  <label class="btn secondary" for="pr-archivo">Elegir foto o PDF</label>
+  <input id="pr-archivo" class="oculto" type="file" accept="image/*,application/pdf">
+  <button class="btn ghost pr-volver">Volver</button>
+</main>
+
+<!-- PR 2: revisar lo leído -->
+<main id="s-pr-revisar" class="screen" hidden>
+  <h1>Revisa los datos</h1>
+  <div id="pr-avisos" class="avisos"></div>
+  <form id="pr-form" class="pkg" novalidate>
+    <div class="field"><label for="pr-punto">Punto de carga</label><select id="pr-punto"></select></div>
+    <div class="row2">
+      <div class="field"><label for="pr-fecha">Fecha</label><input id="pr-fecha" type="date"></div>
+      <div class="field"><label for="pr-hora">Hora</label><input id="pr-hora" type="time"></div>
+    </div>
+    <p id="pr-fecha-txt" class="hint"></p>
+    <div class="field"><label for="pr-albaran">Nº albarán</label><input id="pr-albaran" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    <div class="row2">
+      <div class="field"><label for="pr-tractora">Tractora</label><input id="pr-tractora" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="pr-remolque">Remolque</label><input id="pr-remolque" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <p id="pr-colaborador" class="hint"></p>
+    <div class="row2">
+      <div class="field"><label for="pr-bultos">Balas</label><input id="pr-bultos" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="pr-peso">Peso neto (kg)</label><input id="pr-peso" type="text" inputmode="numeric" autocomplete="off"></div>
+    </div>
+    <div class="field"><label for="pr-paper">Código carga Paper</label><input id="pr-paper" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="S261104001499"></div>
+    <div class="field" id="pr-cont-campo"><label for="pr-contenedor">Contenedor</label><input id="pr-contenedor" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="NPWU4954328"></div>
+    <p class="hint">Lo que no venga en el albarán (peso, balas, código Paper) se puede dejar en blanco: la oficina lo completa después.</p>
+  </form>
+  <section id="pr-docs" class="docs" aria-label="Documentos"></section>
+  <div class="actions">
+    <button id="pr-guardar" class="btn primary">Guardar y generar la orden</button>
+    <button id="pr-otra-foto" class="btn ghost">Hacer otra foto</button>
+  </div>
+</main>
+
+<!-- PR 3: hecho -->
+<main id="s-pr-hecho" class="screen" hidden>
+  <h1 id="pr-hecho-titulo">Orden generada</h1>
+  <div id="pr-hecho-cuerpo" class="result"></div>
+  <div class="actions">
+    <button id="pr-abrir" class="btn primary">Abrir PDF</button>
+    <button id="pr-descargar" class="btn secondary">Descargar PDF</button>
+    <button id="pr-compartir" class="btn secondary" hidden>Compartir</button>
+    <button class="btn ghost pr-volver">Volver</button>
+  </div>
+</main>
+
+<!-- Oficina: menú -->
+<main id="s-pr-oficina" class="screen" hidden>
+  <h1>Oficina Sevilla · viajes de PR</h1>
+  <div id="sp-aviso-oficina" class="sp-aviso" hidden></div>
+  <button id="of-registrar" class="btn primary">Registrar un viaje (foto del albarán)</button>
+  <button id="of-completar" class="btn secondary">Modificar una carga (foto del albarán o buscarla)</button>
+  <button id="of-pendientes" class="btn secondary">Cargas con documentos o datos pendientes</button>
+  <button id="of-stock" class="btn secondary">Sacar de stock (cargadas en un tren anterior)</button>
+  <button id="of-tren" class="btn secondary">Composición del tren</button>
+  <button id="of-asignar" class="btn secondary">Asignar cargas a cajas</button>
+  <button id="of-bobviaje" class="btn secondary">Viaje de bobinas (Lista de Carga de SAICA)</button>
+  <button id="of-bobinas" class="btn secondary">Bobinas de un convoy (captura de SAICA)</button>
+  <button class="btn ghost" data-go="menu">Volver al menú</button>
+</main>
+
+<!-- Oficina: cargas con datos o documentos pendientes -->
+<main id="s-pr-pendientes" class="screen" hidden>
+  <h1>Cargas pendientes</h1>
+  <p class="hint">Cargas a las que les falta la foto del albarán, el DI de residuos, el código Paper, el peso o las balas.</p>
+  <p id="pend-cuenta" class="banner info"></p>
+  <div id="pend-lista" class="lista"></div>
+  <div class="actions">
+    <button id="pend-recargar" class="btn ghost">Actualizar</button>
+    <button class="btn ghost" data-go="pr-oficina">Volver</button>
+  </div>
+</main>
+
+<!-- Oficina: sacar de stock las cargas que ya se fueron en un tren anterior (y deshacerlo) -->
+<main id="s-pr-stock" class="screen" hidden>
+  <h1>Sacar de stock</h1>
+  <p class="hint">Marca las cargas que ya se fueron en un tren anterior (cargadas fuera de la app). Dejan de salir en el almacén y en
+    «STOCK EN NAVE» y pasan al histórico como «Tren anterior». En Odoo no se borra nada y se puede deshacer.</p>
+  <p id="stk-cuenta" class="banner info"></p>
+  <div class="row2">
+    <div class="field"><label for="stk-hasta">Marcar todas con fecha de carga hasta el día</label><input id="stk-hasta" type="date"></div>
+    <button id="stk-marcar-hasta" type="button" class="btn ghost small">Marcar</button>
+  </div>
+  <div class="actions">
+    <button id="stk-todas" type="button" class="btn ghost small">Marcar todas</button>
+    <button id="stk-ninguna" type="button" class="btn ghost small">Desmarcar todas</button>
+  </div>
+  <div id="stk-lista" class="lista"></div>
+  <button id="stk-sacar" class="btn primary">Sacar de stock las marcadas</button>
+  <h2 id="stk-fuera-titulo">Ya sacadas de stock (tren anterior)</h2>
+  <p id="stk-fuera-hint" class="hint">Si alguna se sacó por error, pulsa «Devolver a stock».</p>
+  <div id="stk-fuera" class="lista"></div>
+  <div class="actions">
+    <button id="stk-recargar" class="btn ghost">Actualizar</button>
+    <button class="btn ghost" data-go="pr-oficina">Volver</button>
+  </div>
+</main>
+
+<!-- Oficina: composición del tren -->
+<main id="s-pr-tren" class="screen" hidden>
+  <h1>Composición del tren</h1>
+  <form id="tren-actual" class="pkg" hidden novalidate>
+    <h2>Tren cargado ahora</h2>
+    <p id="tren-actual-txt"></p>
+    <div id="tren-salida-campos">
+      <div class="field"><label for="tren-salida">Nº convoy de salida</label>
+        <input id="tren-salida" type="text" autocomplete="off" placeholder="El de salida (no es el mismo que el de entrada)"></div>
+      <button type="submit" class="btn secondary">Guardar el convoy de salida</button>
+    </div>
+    <p id="tren-actual-ok" class="banner info" hidden></p>
+    <div id="tren-actual-fin" hidden>
+      <p class="hint">Para cambiar algo de este tren (cargas, cajas o convoy de salida), ábrelo con «Modificar el tren».</p>
+      <button type="button" id="tren-ir-modificar" class="btn secondary">Modificar el tren</button>
+    </div>
+  </form>
+  <section id="tren-comp" hidden>
+    <h2>Composición</h2>
+    <p class="hint">Si un vagón no va a salir en este tren (por ejemplo, por un descarrilamiento), pulsa «Segregar»: sale de la Excel
+      del tren y del almacén. Sus cargas se quedan en sus cajas y el vagón pasa a «Vagones segregados».</p>
+    <p id="tren-comp-ok" class="banner info" hidden></p>
+    <div id="tren-comp-lista" class="lista"></div>
+  </section>
+  <section id="tren-seg" hidden>
+    <h2>Vagones segregados (en espera)</h2>
+    <p class="hint">Quedan aquí hasta que alguien los agregue a un tren o los elimine. «Quitar» saca una carga de su caja y la
+      devuelve a stock. «Eliminar» borra el vagón; si aún lleva cargas, vuelven a stock.</p>
+    <div id="tren-seg-lista" class="lista"></div>
+  </section>
+  <div id="tren-paso1">
+    <h2>Tren nuevo</h2>
+    <p class="hint">Sube el listado de vagones y cajas móviles del tren (el PDF de Captrain, o fotos de la primera y la última hoja).</p>
+    <div id="tren-bloqueado" class="banner warn" hidden>
+      <p id="tren-bloqueado-txt"></p>
+      <button type="button" id="tren-ir-terminar" class="btn secondary">Ir a terminar el tren</button>
+    </div>
+    <label id="tren-subir" class="btn primary huge" for="tren-archivo">Subir el listado del tren</label>
+    <input id="tren-archivo" class="oculto" type="file" accept="application/pdf,image/*" multiple>
+  </div>
+  <div id="tren-paso2" hidden>
+    <div class="pkg">
+      <div class="row2">
+        <div class="field"><label for="tren-num">Nº de tren</label><input id="tren-num" type="text" inputmode="numeric" autocomplete="off"></div>
+        <div class="field"><label for="tren-convoy">Nº convoy de entrada</label><input id="tren-convoy" type="text" autocomplete="off"></div>
+      </div>
+      <div class="field"><label for="tren-salida-nuevo">Nº convoy de salida (si ya lo sabes; si no, se pone después)</label>
+        <input id="tren-salida-nuevo" type="text" autocomplete="off"></div>
+      <div class="field"><label for="tren-fecha">Fecha</label><input id="tren-fecha" type="date"></div>
+    </div>
+    <div id="tren-avisos" class="avisos"></div>
+    <div id="tren-cajas" class="lista"></div>
+    <div class="actions">
+      <button id="tren-guardar" class="btn primary">Guardar la composición del tren</button>
+      <button id="tren-otra" class="btn ghost">Subir otro listado</button>
+    </div>
+  </div>
+  <div id="tren-hecho" hidden>
+    <div id="tren-hecho-cuerpo" class="result"></div>
+    <button id="tren-ir-asignar" class="btn primary">Asignar cargas a cajas</button>
+  </div>
+  <button class="btn ghost" data-go="pr-oficina">Volver</button>
+</main>
+
+<!-- Oficina: viaje de bobinas (Lista de Carga de SAICA → línea del pedido «BOBINAS {MES}»), todo en una pantalla -->
+<main id="s-pr-bobviaje" class="screen" hidden>
+  <h1>Viaje de bobinas</h1>
+  <p class="hint">Sube la Lista de Carga de SAICA (PDF o foto). Revisa los datos, corrige lo que haga falta y confirma.</p>
+  <label class="btn primary huge" for="bv-archivo" id="bv-subir">Subir la Lista de Carga</label>
+  <input id="bv-archivo" class="oculto" type="file" accept="image/*,application/pdf">
+  <form id="bv-form" class="pkg" novalidate hidden>
+    <p id="bv-archivo-nombre" class="hint"></p>
+    <div id="bv-avisos" class="avisos"></div>
+    <div class="field"><label for="bv-documento">Nº Lista de Carga</label><input id="bv-documento" type="text" inputmode="numeric" maxlength="20"></div>
+    <div class="field"><label for="bv-destino">Destino (producto)</label><select id="bv-destino"></select>
+      <p id="bv-lugar" class="hint"></p></div>
+    <div class="field"><label for="bv-fecha">Fecha de entrega</label><input id="bv-fecha" type="date"></div>
+    <div class="field"><label for="bv-bobinas">Bobinas</label><input id="bv-bobinas" type="text" inputmode="numeric" maxlength="3"></div>
+    <div class="field"><label for="bv-peso">Peso (kg)</label><input id="bv-peso" type="text" inputmode="numeric" maxlength="5">
+      <p id="bv-tn" class="hint"></p></div>
+    <div class="field"><label for="bv-tractora">Tractora</label><input id="bv-tractora" type="text" maxlength="12" autocapitalize="characters"></div>
+    <div class="field"><label for="bv-remolque">Remolque</label><input id="bv-remolque" type="text" maxlength="12" autocapitalize="characters"></div>
+    <p id="bv-vehiculo" class="hint"></p>
+    <div class="actions">
+      <button id="bv-confirmar" type="submit" class="btn primary">Confirmar y guardar en Odoo</button>
+      <button id="bv-otra" type="button" class="btn ghost">Descartar y subir otra</button>
+    </div>
+  </form>
+  <div id="bv-hecho" class="lista"></div>
+  <button class="btn ghost" data-go="pr-oficina">Volver</button>
+</main>
+
+<!-- Oficina: bobinas de un convoy (pantalla «SAICA - Detalle convoy») -->
+<main id="s-pr-bobinas" class="screen" hidden>
+  <h1>Bobinas de un convoy</h1>
+  <div id="bob-paso1">
+    <p class="hint">Sube la captura (o una foto) de la pantalla «SAICA - Detalle convoy». Si el convoy no cabe en una pantalla, sube hasta 4 capturas.</p>
+    <label class="btn primary huge" for="bob-archivo">Subir la captura del convoy</label>
+    <input id="bob-archivo" class="oculto" type="file" accept="image/*,application/pdf" multiple>
+  </div>
+  <div id="bob-paso2" hidden>
+    <p id="bob-titulo" class="hint"></p>
+    <div id="bob-avisos" class="avisos"></div>
+    <div class="bob-scroll"><table id="bob-tabla" class="bob-tabla"></table></div>
+    <p id="bob-tipos" class="hint"></p>
+    <div class="actions">
+      <button id="bob-enviar" class="btn primary">Enviar la Excel a Sevilla</button>
+      <button id="bob-otra" class="btn ghost">Subir otra captura</button>
+    </div>
+    <div id="bob-hecho" class="lista"></div>
+  </div>
+  <button class="btn ghost" data-go="pr-oficina">Volver</button>
+</main>
+
+<!-- Asignar cargas a cajas (almacén y oficina) -->
+<main id="s-pr-almacen" class="screen" hidden>
+  <h1>Cargar cajas móviles</h1>
+  <div id="sp-aviso-almacen" class="sp-aviso" hidden></div>
+  <p id="alm-tren" class="banner info"></p>
+  <form id="alm-form" class="pkg" novalidate>
+    <div class="field"><label for="alm-caja">Caja móvil</label><select id="alm-caja"></select></div>
+    <div class="field"><label for="alm-carga">Carga</label><select id="alm-carga"></select></div>
+    <div class="field"><label for="alm-obs">Observaciones (si hay algún problema)</label>
+      <textarea id="alm-obs" maxlength="300" placeholder="Ej.: se rompe la balanza, aparecen cucarachas, balas mal apretadas…"></textarea></div>
+    <button type="submit" class="btn primary huge">Asignar</button>
+    <button type="button" id="alm-editar" class="btn ghost small">Modificar la caja elegida</button>
+  </form>
+  <p id="alm-cuenta" class="hint"></p>
+  <h2 id="alm-hechas-titulo">Ya cargadas</h2>
+  <p id="alm-orden-hint" class="hint">En el orden del tren: arriba los vagones junto a la locomotora. Cada vagón nuevo que cargas (también si va vacío) sube arriba; usa ▲ ▼ para cambiarlo.</p>
+  <div id="alm-hechas" class="lista"></div>
+  <div class="actions">
+    <button id="alm-recargar" class="btn ghost">Actualizar</button>
+    <button id="alm-enviar" class="btn secondary" hidden>Terminar el tren y enviar las Excel</button>
+    <button id="alm-reabrir" class="btn secondary" hidden>Modificar el tren</button>
+    <button id="alm-rehacer" class="btn ghost" hidden>Rehacer la Excel y los documentos del tren en SharePoint</button>
+    <form id="alm-cerrar" class="editar-caja" hidden novalidate>
+      <h2>Cerrar el tren</h2>
+      <p id="alm-cerrar-txt"></p>
+      <div class="field"><label for="alm-cerrar-convoy">Nº convoy de salida</label>
+        <input id="alm-cerrar-convoy" type="text" autocomplete="off"></div>
+      <p class="hint">Comprueba que es el de salida (no el de entrada). Si no es correcto, cámbialo antes de enviar.</p>
+      <div class="row2">
+        <button type="submit" class="btn primary small">Confirmar y enviar</button>
+        <button type="button" id="alm-cerrar-no" class="btn ghost small">Cancelar</button>
+      </div>
+    </form>
+  </div>
+  <div id="alm-descargas" class="actions"></div>
+  <button id="alm-volver" class="btn ghost">Volver</button>
+</main>
+
+<!-- Oficina: completar un viaje de PR -->
+<main id="s-pr-completar" class="screen" hidden>
+  <h1>Modificar una carga de PR</h1>
+  <label class="btn primary" for="pr-m-camara">Hacer foto del albarán</label>
+  <input id="pr-m-camara" class="oculto" type="file" accept="image/*" capture="environment">
+  <label class="btn secondary" for="pr-m-archivo">Elegir foto o PDF del albarán</label>
+  <input id="pr-m-archivo" class="oculto" type="file" accept="image/*,application/pdf">
+  <div id="pr-m-avisos" class="avisos"></div>
+  <form id="pr-buscar-form" class="manual" novalidate>
+    <label class="hint" for="pr-buscar">O búscala por nº de albarán, código Paper o bulto (PK…)</label>
+    <input id="pr-buscar" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    <button type="submit" class="btn primary">Buscar</button>
+  </form>
+  <form id="pr-completar" class="pkg" hidden novalidate>
+    <h2 id="pr-completar-titulo"></h2>
+    <p id="pr-completar-datos" class="route"></p>
+    <div class="field"><label for="pr-c-paper">Código carga Paper</label><input id="pr-c-paper" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    <div class="row2">
+      <div class="field"><label for="pr-c-bultos">Balas</label><input id="pr-c-bultos" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="pr-c-peso">Peso neto (kg)</label><input id="pr-c-peso" type="text" inputmode="numeric" autocomplete="off"></div>
+    </div>
+    <div class="field"><label for="pr-c-contenedor">Contenedor</label><input id="pr-c-contenedor" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    <div id="pr-c-docs" class="docs"></div>
+    <button type="submit" class="btn primary">Guardar</button>
+  </form>
+  <div id="pr-completar-ok" class="banner info" hidden></div>
+  <button class="btn ghost" data-go="pr-oficina">Volver</button>
+</main>
+
+<!-- Stock Burriana: menú -->
+<main id="s-stock" class="screen" hidden>
+  <h1>Oficina Burriana · stock del almacén</h1>
+  <button id="st-entradas" class="btn primary">Entrada de mercancía</button>
+  <button id="st-salidas" class="btn primary">Salidas</button>
+  <button id="st-stock" class="btn secondary">Inventario</button>
+  <button id="st-clientes" class="btn secondary">Clientes del almacén</button>
+  <button class="btn ghost" data-go="menu">Volver</button>
+</main>
+
+<!-- Stock Burriana: entradas (la oficina carga el albarán; el almacén las descarga) -->
+<main id="s-stock-entradas" class="screen" hidden>
+  <h1>Entrada de mercancía</h1>
+  <label class="btn primary solo-oficina" for="se-camara">Nueva entrada · foto del albarán</label>
+  <input id="se-camara" class="oculto" type="file" accept="image/*" capture="environment">
+  <label class="btn secondary solo-oficina" for="se-archivo">Elegir PDF, Excel o fotos del albarán (hasta 4)</label>
+  <input id="se-archivo" class="oculto" type="file" accept="image/*,application/pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple>
+  <h2>Entradas por descargar</h2>
+  <div id="se-lista" class="lista"></div>
+  <div class="actions">
+    <button id="se-todas" class="btn ghost">Ver también las cerradas</button>
+    <button class="btn ghost" data-go="stock">Volver</button>
+  </div>
+</main>
+
+<!-- Stock Burriana: revisar el albarán leído -->
+<main id="s-stock-entrada-nueva" class="screen" hidden>
+  <h1>Revisa el albarán</h1>
+  <div id="sen-avisos" class="avisos"></div>
+  <form id="sen-form" class="pkg" novalidate>
+    <div class="field"><label for="sen-cliente">Cliente (recomendado por el albarán)</label><select id="sen-cliente"></select></div>
+    <div class="field"><label for="sen-final">Cliente final (el cliente de tu cliente; solo informativo)</label><input id="sen-final" type="text" autocomplete="off"></div>
+    <div class="row2">
+      <div class="field"><label for="sen-numero">Nº albarán</label><input id="sen-numero" type="text" autocomplete="off"></div>
+      <div class="field"><label for="sen-fecha">Fecha del albarán</label><input id="sen-fecha" type="date"></div>
+    </div>
+    <div class="field"><label for="sen-fentrada">Día de entrada en el almacén (cámbialo si el camión se descarga otro día)</label><input id="sen-fentrada" type="date"></div>
+    <div class="row2">
+      <div class="field"><label for="sen-matricula">Matrícula</label><input id="sen-matricula" type="text" autocapitalize="characters" autocomplete="off"></div>
+      <div class="field"><label for="sen-transportista">Transportista</label><input id="sen-transportista" type="text" autocomplete="off"></div>
+    </div>
+    <h2>Mercancía del albarán</h2>
+    <div id="sen-lineas" class="lista"></div>
+    <button type="button" id="sen-mas" class="btn ghost small">Añadir línea</button>
+    <p id="sen-total" class="hint"></p>
+    <button type="submit" class="btn primary huge">Guardar la entrada</button>
+  </form>
+  <button class="btn ghost" data-go="stock-entradas">Volver</button>
+</main>
+
+<!-- Stock Burriana: descarga (almacén fotografía la etiqueta de cada palet) -->
+<main id="s-stock-entrada" class="screen" hidden>
+  <h1 id="se-titulo">Entrada</h1>
+  <p id="se-cabecera" class="banner info"></p>
+  <div id="se-revisar" hidden>
+    <div class="banner warn">Esta entrada la ha preparado la app desde un correo del cliente. Comprueba los datos (cliente, fecha de entrada, palets) y confírmala.</div>
+    <div id="se-revisar-avisos" class="avisos"></div>
+    <button id="se-revisar-btn" class="btn primary solo-oficina">Está bien: confirmar la entrada</button>
+  </div>
+  <label class="btn primary huge" for="se-etq-camara">Foto de la etiqueta del palet</label>
+  <input id="se-etq-camara" class="oculto" type="file" accept="image/*" capture="environment">
+  <button id="se-barras" type="button" class="btn secondary huge">Escanear códigos de barras</button>
+  <div class="field" id="se-ubic-campo"><label for="se-ubic">Ubicación en el almacén (zona donde dejas estos palets; cámbiala cuando cambies de zona)</label><select id="se-ubic"></select></div>
+  <div id="se-aviso-palet" class="avisos"></div>
+  <h2 id="se-lineas-titulo">Lo que dice el albarán</h2>
+  <div id="se-lineas" class="lista"></div>
+  <h2 id="se-palets-titulo">Palets verificados</h2>
+  <div id="se-palets" class="lista"></div>
+  <details class="manual"><summary>Elegir un palet de la lista o apuntarlo a mano</summary>
+    <form id="se-manual" novalidate>
+      <div id="se-m-corrigiendo" class="banner warn" hidden><span id="se-m-corrigiendo-txt"></span> <button type="button" id="se-m-cancelar" class="btn ghost small">Cancelar</button></div>
+      <div class="field" id="se-lista-campo" hidden><label for="se-m-lista">Palets del albarán que faltan por apuntar</label><select id="se-m-lista"></select></div>
+      <div class="field"><label for="se-m-ref">Referencia</label><input id="se-m-ref" type="text" autocapitalize="characters" autocomplete="off"></div>
+      <div class="row2">
+        <div class="field"><label for="se-m-lote">Lote</label><input id="se-m-lote" type="text" autocomplete="off"></div>
+        <div class="field"><label for="se-m-kg">Kg</label><input id="se-m-kg" type="text" inputmode="numeric" autocomplete="off"></div>
+      </div>
+      <label class="hint" id="se-m-sincod-campo" hidden><input id="se-m-sincod" type="checkbox"> Este palet no tiene código (mercancía no normativa; hace falta elegir su ubicación)</label>
+      <div class="field"><label for="se-m-sscc">Código del palet (el número bajo el código de barras)</label><input id="se-m-sscc" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+      <button type="submit" id="se-m-guardar" class="btn secondary small">Añadir el palet</button>
+    </form>
+  </details>
+  <div id="se-cierre">
+    <div class="field"><label for="se-fentrada">Día de entrada en el almacén</label><input id="se-fentrada" type="date"></div>
+    <div class="field"><label for="se-obs">Incidencias de la descarga (se avisa a la oficina en el correo)</label><textarea id="se-obs" maxlength="1000" placeholder="Palet roto, film abierto, falta un palet…"></textarea></div>
+    <div class="field"><label for="se-nota">Nota para la oficina y el cliente (opcional)</label><textarea id="se-nota" maxlength="300"></textarea></div>
+    <div id="se-firmado-campo">
+      <p class="hint"><b>Albarán firmado</b> por nosotros como recepción de la mercancía (obligatorio para terminar la descarga; va en el correo de cierre)</p>
+      <label class="btn secondary" for="se-firmado-camara">📷 Hacer foto del albarán firmado</label>
+      <input id="se-firmado-camara" type="file" accept="image/*" capture="environment" hidden>
+      <label class="btn secondary" for="se-firmado-galeria">🖼️ Elegir fotos de la galería (hasta 4)</label>
+      <input id="se-firmado-galeria" type="file" accept="image/*" multiple hidden>
+      <p id="se-firmado-estado" class="hint"></p>
+    </div>
+    <button id="se-cerrar" class="btn primary huge">Terminar la descarga</button>
+  </div>
+  <div id="se-descargas" class="actions"></div>
+  <div class="actions">
+    <button id="se-recargar" class="btn ghost">Actualizar</button>
+    <button id="se-anular" class="btn ghost danger">Anular esta entrada</button>
+    <button class="btn ghost" data-go="stock-entradas">Volver</button>
+  </div>
+</main>
+
+<!-- Stock Burriana: salidas (la oficina carga la petición; el almacén prepara la carga) -->
+<main id="s-stock-salidas" class="screen" hidden>
+  <h1>Salidas</h1>
+  <button id="ss-nueva" class="btn primary solo-oficina">Nueva salida (cargar la petición)</button>
+  <h2>Salidas por cargar</h2>
+  <div id="ss-lista" class="lista"></div>
+  <div class="actions">
+    <button id="ss-todas" class="btn ghost">Ver también las cargadas</button>
+    <button class="btn ghost" data-go="stock">Volver</button>
+  </div>
+</main>
+
+<main id="s-stock-salida-nueva" class="screen" hidden>
+  <h1>Petición de salida</h1>
+  <label class="btn secondary" for="ss-leer">Leer la petición: foto, PDF o Excel con los palets (opcional)</label>
+  <input id="ss-leer" class="oculto" type="file" accept="image/*,application/pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+  <div id="ssn-avisos" class="avisos"></div>
+  <form id="ssn-form" class="pkg" novalidate>
+    <div class="field"><label for="ssn-cliente">Cliente</label><select id="ssn-cliente"></select></div>
+    <div class="row2">
+      <div class="field"><label for="ssn-referencia">Pedido del cliente</label><input id="ssn-referencia" type="text" autocomplete="off"></div>
+      <div class="field"><label for="ssn-destino">Destino</label><input id="ssn-destino" type="text" autocomplete="off"></div>
+    </div>
+    <div class="field"><label for="ssn-transportista">Transportista / matrícula</label><input id="ssn-transportista" type="text" autocomplete="off"></div>
+    <h2>Tipos de palet que piden</h2>
+    <div id="ssn-lineas" class="lista"></div>
+    <button type="button" id="ssn-mas" class="btn ghost small">Añadir línea</button>
+    <button type="submit" class="btn primary huge">Cargar la petición</button>
+  </form>
+  <button class="btn ghost" data-go="stock-salidas">Volver</button>
+</main>
+
+<main id="s-stock-salida" class="screen" hidden>
+  <h1 id="ss-titulo">Salida</h1>
+  <p id="ss-cabecera" class="banner info"></p>
+  <div id="ss-revisar" hidden>
+    <div class="banner warn">Esta salida la ha preparado la app desde un correo del cliente. Comprueba lo pedido y confírmala.</div>
+    <div id="ss-revisar-avisos" class="avisos"></div>
+    <button id="ss-revisar-btn" class="btn primary solo-oficina">Está bien: confirmar la salida</button>
+  </div>
+  <label class="btn primary huge" for="ss-etq-camara">Foto del palet que cargas</label>
+  <input id="ss-etq-camara" class="oculto" type="file" accept="image/*" capture="environment">
+  <button id="ss-barras" type="button" class="btn secondary huge">Escanear códigos de barras</button>
+  <div id="ss-aviso-palet" class="avisos"></div>
+  <h2>Lo que piden</h2>
+  <div id="ss-lineas" class="lista"></div>
+  <h2 id="ss-palets-titulo">Palets cargados</h2>
+  <div id="ss-palets" class="lista"></div>
+  <details class="manual"><summary>Elegir un palet de la lista o apuntarlo a mano</summary>
+    <form id="ss-manual" novalidate>
+      <div class="field" id="ss-lista-campo" hidden><label for="ss-m-lista">Palets del almacén que se pueden cargar (los más antiguos primero)</label><select id="ss-m-lista"></select></div>
+      <div class="field" id="ss-sincod-campo" hidden><label for="ss-m-sincod">Palets sin código del almacén</label><select id="ss-m-sincod"></select></div>
+      <div class="field"><label for="ss-m-sscc">Código del palet (el número bajo el código de barras)</label><input id="ss-m-sscc" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+      <div class="row2">
+        <div class="field"><label for="ss-m-ref">Referencia</label><input id="ss-m-ref" type="text" autocapitalize="characters" autocomplete="off"></div>
+        <div class="field"><label for="ss-m-lote">Lote</label><input id="ss-m-lote" type="text" autocomplete="off"></div>
+      </div>
+      <button type="submit" class="btn secondary small">Añadir el palet</button>
+    </form>
+  </details>
+  <div id="ss-cierre">
+    <div class="field"><label for="ss-obs">Incidencias de la carga (se avisa a la oficina en el correo)</label><textarea id="ss-obs" maxlength="1000" placeholder="Palet roto, no se encuentra un palet…"></textarea></div>
+    <div class="field"><label for="ss-nota">Nota para la oficina y el cliente (opcional)</label><textarea id="ss-nota" maxlength="300"></textarea></div>
+    <button id="ss-cerrar" class="btn primary huge">Terminar la carga y expedir la Excel</button>
+  </div>
+  <div id="ss-descargas" class="actions"></div>
+  <div class="actions">
+    <button id="ss-recargar" class="btn ghost">Actualizar</button>
+    <button class="btn ghost" data-go="stock-salidas">Volver</button>
+  </div>
+</main>
+
+<main id="s-stock-actual" class="screen" hidden>
+  <h1>Inventario</h1>
+  <button id="sa-nueva-inv" class="btn primary">Entrada manual de inventario</button>
+  <button id="sa-control" class="btn primary">Control de inventario</button>
+  <p id="sa-total" class="banner info"></p>
+  <div id="sa-antiguos" class="avisos"></div>
+  <div id="sa-lista" class="lista"></div>
+  <div class="actions">
+    <button id="sa-libro" class="btn secondary solo-oficina">Rehacer la Excel de control en SharePoint</button>
+    <button class="btn ghost" data-go="stock">Volver</button>
+  </div>
+  <div id="sa-descargas" class="actions"></div>
+</main>
+
+<!-- Ubicar palets que ya están en el almacén (poner la ubicación a los que no la tienen o cambiarla con confirmación) -->
+<main id="s-stock-ubicar" class="screen" hidden>
+  <h1>Ubicar palets</h1>
+  <p id="su-cabecera" class="banner info"></p>
+  <div class="field"><label for="su-ubic">Ubicación a asignar a los palets marcados</label><select id="su-ubic"></select></div>
+  <div class="actions">
+    <button id="su-sin" type="button" class="btn secondary">Marcar los que no tienen ubicación</button>
+    <button id="su-todos" type="button" class="btn ghost">Marcar todos / ninguno</button>
+  </div>
+  <div id="su-lista" class="lista"></div>
+  <button id="su-guardar" type="button" class="btn primary huge">Asignar ubicación a los marcados</button>
+  <div class="actions"><button id="su-volver" type="button" class="btn ghost">Volver al inventario</button></div>
+</main>
+
+<!-- Incidencia de un bulto (entrada o salida): qué ha pasado + fotos; sale en el correo de oficina -->
+<main id="s-stock-incidencia" class="screen" hidden>
+  <h1>Incidencia del bulto</h1>
+  <p id="sin2-cabecera" class="banner info"></p>
+  <div class="field"><label for="sin2-texto">¿Qué ha pasado? (palet roto, film abierto, golpe, mojado…)</label><textarea id="sin2-texto" maxlength="500"></textarea></div>
+  <label class="btn secondary" for="sin2-foto">📷 Hacer una foto del bulto</label>
+  <input id="sin2-foto" type="file" accept="image/*" capture="environment" hidden>
+  <label class="btn secondary" for="sin2-galeria">🖼️ Elegir fotos de la galería o de archivos (hasta 4)</label>
+  <input id="sin2-galeria" type="file" accept="image/*" multiple hidden>
+  <p id="sin2-fotos" class="hint"></p>
+  <button id="sin2-guardar" class="btn primary huge">Guardar la incidencia</button>
+  <button class="btn ghost" id="sin2-volver">Volver sin guardar</button>
+</main>
+
+<!-- Inventario: entrada manual (mercancía que ya estaba en la nave o aparece sin albarán) -->
+<main id="s-stock-inv-nueva" class="screen" hidden>
+  <h1>Entrada manual de inventario</h1>
+  <p class="hint">Para dar de alta mercancía que ya está en el almacén (por ejemplo, al empezar con un cliente) o que aparece sin albarán. Después apuntas sus palets con la foto de la etiqueta, y al terminar queda en el inventario.</p>
+  <form id="sin-form" class="pkg" novalidate>
+    <div class="field"><label for="sin-cliente">Cliente</label><select id="sin-cliente"></select></div>
+    <div class="field"><label for="sin-fecha">Fecha desde la que está en el almacén (si no la sabes, hoy)</label><input id="sin-fecha" type="date"></div>
+    <div class="field"><label for="sin-nota">Nota (opcional)</label><input id="sin-nota" type="text" maxlength="300" autocomplete="off" placeholder="Existencias iniciales, regularización…"></div>
+    <button type="submit" class="btn primary huge">Empezar a apuntar palets</button>
+  </form>
+  <button class="btn ghost" data-go="stock-actual">Volver</button>
+</main>
+
+<!-- Inventario: controles (contar lo que hay y compararlo con el sistema) -->
+<main id="s-stock-controles" class="screen" hidden>
+  <h1>Control de inventario</h1>
+  <p class="hint">Escaneas los palets que hay físicamente y la app te dice cuáles faltan y cuáles sobran respecto al sistema.</p>
+  <form id="sco-form" class="pkg" novalidate>
+    <div class="field"><label for="sco-cliente">Cliente a controlar</label><select id="sco-cliente"></select></div>
+    <button type="submit" class="btn primary huge">Empezar o seguir el control</button>
+  </form>
+  <h2>Controles anteriores</h2>
+  <div id="sco-lista" class="lista"></div>
+  <button class="btn ghost" data-go="stock-actual">Volver</button>
+</main>
+
+<main id="s-stock-control" class="screen" hidden>
+  <h1 id="sc2-titulo">Control</h1>
+  <p id="sc2-cabecera" class="banner info"></p>
+  <button id="sc2-barras" type="button" class="btn primary huge">Escanear códigos de barras</button>
+  <form id="sc2-form" class="pkg" novalidate>
+    <div class="field" id="sc2-sincod-campo" hidden><label for="sc2-sincod">Palets sin código del inventario (elige el que has encontrado)</label><select id="sc2-sincod"></select></div>
+    <div class="field"><label for="sc2-codigo">O escribe el código del palet</label><input id="sc2-codigo" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    <button type="submit" class="btn secondary small">Contar el palet</button>
+  </form>
+  <div id="sc2-aviso" class="avisos"></div>
+  <h2>Resultado hasta ahora</h2>
+  <div id="sc2-resultado" class="lista"></div>
+  <div id="sc2-cierre">
+    <label class="hint"><input id="sc2-baja" type="checkbox"> Dar de baja del sistema los palets que faltan (solo si ya los has buscado)</label>
+    <div class="field"><label for="sc2-nota">Nota (opcional)</label><textarea id="sc2-nota" maxlength="300"></textarea></div>
+    <button id="sc2-cerrar" class="btn primary huge">Terminar el control</button>
+  </div>
+  <div id="sc2-descargas" class="actions"></div>
+  <button class="btn ghost" data-go="stock-controles">Volver</button>
+</main>
+
+<main id="s-stock-clientes" class="screen" hidden>
+  <h1>Clientes del almacén</h1>
+  <p class="hint">Toca un cliente para cambiar su nombre, sus alias o su catálogo de referencias.</p>
+  <div id="sc-lista" class="lista"></div>
+  <form id="sc-form" class="pkg" novalidate>
+    <h2>Nuevo cliente</h2>
+    <div class="field"><label for="sc-nombre">Nombre</label><input id="sc-nombre" type="text" autocomplete="off"></div>
+    <div class="field"><label for="sc-alias">Otros nombres con los que aparece en los albaranes (separados por comas)</label><input id="sc-alias" type="text" autocomplete="off"></div>
+    <div class="field"><label for="sc-refs">Catálogo de referencias (una por línea: referencia;descripción;códigos equivalentes separados por /). Avisa si llega una que no está.</label><textarea id="sc-refs" rows="6" autocomplete="off"></textarea></div>
+    <label class="hint"><input id="sc-porpalet" type="checkbox"> En las salidas hay que localizar el palet concreto (por su código), no solo la referencia</label>
+    <label class="hint"><input id="sc-aviso" type="checkbox"> Avisar de cada llegada de este cliente (se manda a tráfico y a la oficina, con la documentación, para reenviarlo al cliente)</label>
+    <div id="sc-aviso-campos">
+      <div class="field"><label for="sc-contacto">Contacto del cliente (nombre)</label><input id="sc-contacto" type="text" autocomplete="off"></div>
+      <div class="field"><label for="sc-correo">Correo del contacto (aparece en el aviso para reenviarlo)</label><input id="sc-correo" type="email" autocomplete="off"></div>
+    </div>
+    <button type="submit" class="btn primary" id="sc-guardar">Guardar el cliente</button>
+  </form>
+  <button class="btn ghost" data-go="stock">Volver</button>
+</main>
+
+</div>
+
+<div id="confirm" class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="confirm-q" hidden>
+  <div class="dialog">
+    <h2 id="confirm-q">¿Seguro?</h2>
+    <p id="confirm-txt"></p>
+    <button id="btn-yes" class="btn ok huge">Sí, guardar</button>
+    <button id="btn-no" class="btn danger huge">No, volver</button>
+  </div>
+</div>
+
+<div id="escaner" class="overlay escaner" role="dialog" aria-modal="true" aria-labelledby="esc-q" hidden>
+  <div class="escaner-caja">
+    <h2 id="esc-q">Encuadra el folio</h2>
+    <p id="esc-hint" class="hint"></p>
+    <div class="esc-lienzo"><canvas id="esc-canvas" aria-label="Foto del documento"></canvas></div>
+    <div id="esc-botones" class="esc-botones"></div>
+  </div>
+</div>
+<div id="barras" class="overlay escaner" role="dialog" aria-modal="true" aria-labelledby="bar-titulo" hidden>
+  <div class="escaner-caja">
+    <h2 id="bar-titulo">Escanear códigos de barras</h2>
+    <p class="hint">Apunta la cámara al código de barras de cada palet y acércala hasta que la etiqueta llene casi toda la pantalla. Se apunta solo y suena al leerlo; pasa al siguiente palet sin cerrar.</p>
+    <video id="bar-video" class="bar-video" playsinline muted autoplay></video>
+    <div id="bar-ultimo" class="avisos" aria-live="polite"></div>
+    <p id="bar-contador" class="hint"></p>
+    <button id="bar-cerrar" type="button" class="btn primary huge">Terminar</button>
+  </div>
+</div>
+<div id="busy" class="overlay" hidden>
+  <div class="dialog" role="status" aria-live="polite"><div class="busy-loader" data-trimodos-loader></div><h2 id="busy-msg">Un momento…</h2></div>
+</div>
+<script src="/deca/cabecera.js"></script>
+<script src="/almacen/base.js"></script>
+<script src="/almacen/escaner.js"></script>
+<script src="/almacen/barras.js"></script>
+<script src="/almacen/pr.js"></script>
+<script src="/almacen/stock.js"></script>
+</body>
+</html>
