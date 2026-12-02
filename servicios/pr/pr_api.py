@@ -231,6 +231,17 @@ def comprobar_vehiculos(tractora: str = Query("", max_length=12), remolque: str 
     return O.comprobar_vehiculos(odoo_pr(), R.matricula(tractora), R.matricula(remolque))
 
 
+@router.get("/pdf/{attachment_id}")
+def pdf_orden(attachment_id: int, token: str = Query("", min_length=8, max_length=80)):
+    """La orden de transporte que se acaba de imprimir (el mismo PDF que DECA: adjunto de la tarea con su token)."""
+    from fastapi import Response
+    from ..main import get_odoo
+    datos = get_odoo().get_pdf(attachment_id, token)
+    if not datos:
+        raise AppError("No encontramos el documento. Vuelve a generarlo.", 404, "pdf_no_encontrado")
+    return Response(datos, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="orden-{attachment_id}.pdf"'})
+
+
 @router.post("/registrar")
 def registrar(body: ViajeIn):
     s = get_settings()

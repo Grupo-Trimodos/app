@@ -3,8 +3,8 @@
 // la app general: el token se pide a la propia web (/api/sesion/token), como en DECA; ya no hay códigos de acceso.
 
 const $ = (id) => document.getElementById(id);
-const state = { onConfirm: null };
-const MAX_LADO = 1600;   // la foto se reduce en el móvil: se lee bien, sube en un momento y cuesta menos leerla
+const state = { onConfirm: null, pdfUrl: null, pdfBlob: null, pdfLoading: null, pdfName: null };
+const CHECK_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 25 l9 9 l18 -19" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -25,7 +25,6 @@ function parseNum(text) {
   const t = String(text).trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
   return t === "" || !/^\d*\.?\d+$/.test(t) ? NaN : Number(t);
 }
-const fechaEs = (f) => (f || "").split("-").reverse().join("-");
 
 function showError(msg) {
   const e = $("err");
@@ -70,7 +69,10 @@ const post = (path, data) => api(path, { method: "POST", headers: { "Content-Typ
 
 // ---------- navegación ----------
 // Cada pantalla es una entrada del historial: el botón Atrás del móvil vuelve a la pantalla anterior.
-const INICIO = document.body.dataset.inicio || "stock";
+// Cada herramienta tiene su dirección (las tarjetas de Herramientas); sin ella se abre el menú de todas.
+const ENTRADAS = { "/automatizaciones/stock-burriana": "btn-stock", "/automatizaciones/oficina-sevilla": "btn-pr-oficina",
+  "/automatizaciones/almacen-sevilla": "btn-pr-almacen", "/automatizaciones/carga-pr": "btn-pr" };
+const INICIO = "menu";
 let currentScreen = INICIO;
 function show(name) {
   clearError();
@@ -98,34 +100,52 @@ $("btn-yes").addEventListener("click", () => { $("confirm-q").textContent = "¿S
 // En el ordenador, «Esc» responde «No» en los avisos (nunca guarda nada).
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("confirm").hidden) $("btn-no").click(); });
 
-// ---------- archivos ----------
-function leerArchivo(file) {
-  return new Promise((ok, mal) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result).split(",")[1]);
-    r.onerror = () => mal(new Error("No se ha podido leer el archivo."));
-    r.readAsDataURL(file);
-  });
-}
-async function reducir(file) {
-  if (file.type === "application/pdf") return { archivo_b64: await leerArchivo(file), tipo: "application/pdf" };
-  try {
-    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const k = Math.min(1, MAX_LADO / Math.max(bmp.width, bmp.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.8));
-    return { archivo_b64: await leerArchivo(blob), tipo: "image/jpeg" };
-  } catch {   // formato que el navegador no sabe redibujar: se manda tal cual
-    if (file.size > 4_000_000) throw new Error("La foto es demasiado grande. Hazla de nuevo con la cámara.");
-    return { archivo_b64: await leerArchivo(file), tipo: file.type || "image/jpeg" };
+$("btn-stock").addEventListener("click", () => go("stock"));
+window.addEventListener("DOMContentLoaded", () => {
+  const boton = ENTRADAS[location.pathname.replace(/\/$/, "")];
+  if (boton) $(boton).click(); else show(INICIO);
+});
+
+// ---------- PDF de la orden de transporte (carga de PR) ----------
+function loadPdf() {
+  if (!state.pdfLoading) {
+    const url = state.pdfUrl;
+    state.pdfLoading = getToken()
+      .then((tk) => fetch(url, { headers: { Authorization: "Bearer " + tk } }))
+      .catch(() => { throw new Error("No hay conexión. Inténtalo de nuevo."); })
+      .then((res) => { if (!res.ok) throw new Error("No se ha podido descargar el PDF. Inténtalo de nuevo."); return res.blob(); })
+      .then((b) => { if (state.pdfUrl === url) state.pdfBlob = b; return b; })
+      .catch((e) => { if (state.pdfUrl === url) state.pdfLoading = null; throw e; });
   }
+  return state.pdfLoading;
 }
-const descargarXlsx = (a) => {
-  const bytes = Uint8Array.from(atob(a.b64), (ch) => ch.charCodeAt(0));
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  const link = h("a", { href: url, download: a.nombre });
-  document.body.append(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-};
+const pdfName = () => state.pdfName || "orden.pdf";
+function pdfAction(fn) {
+  clearError();
+  const run = (b) => {   // se llama sin esperas intermedias: abrir y compartir ocurren dentro del toque
+    try { const r = fn(b); if (r && r.catch) r.catch((e) => showError(e.message)); } catch (e) { showError(e.message); }
+  };
+  if (state.pdfBlob) { run(state.pdfBlob); return; }
+  busy("Preparando el PDF…");
+  loadPdf().finally(() => busy(null)).then(run, (e) => showError(e.message));
+}
+function pdfObjectUrl(b) {
+  const u = URL.createObjectURL(b);
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+  return u;
+}
+const abrirPdf = () => pdfAction((b) => {
+  const w = window.open(pdfObjectUrl(b), "_blank");
+  if (!w) showError("El navegador ha bloqueado la ventana. Usa «Descargar PDF».");
+});
+const descargarPdf = () => pdfAction((b) => {
+  const a = h("a", { href: pdfObjectUrl(b), download: pdfName() });
+  document.body.append(a); a.click(); a.remove();
+});
+const compartirPdf = () => pdfAction(async (b) => {
+  const file = new File([b], pdfName(), { type: "application/pdf" });
+  if (!navigator.canShare || !navigator.canShare({ files: [file] })) throw new Error("Este móvil no permite compartir el PDF. Usa «Descargar PDF».");
+  try { await navigator.share({ files: [file], title: "Orden de transporte" }); } catch (e) { if (e.name !== "AbortError") throw new Error("No se ha podido compartir. Inténtalo de nuevo."); }
+});
+
+// Las fotos (leerArchivo, reducir), fechaEs y descargarXlsx están en pr.js, como en la app antigua.
