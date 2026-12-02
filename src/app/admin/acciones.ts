@@ -31,7 +31,7 @@ export async function crearUsuarioPin(form: FormData) {
   if (!nombre) return volver("Falta el nombre.", "error");
   if (!CODIGO_RE.test(codigo)) return volver("El código debe tener de 3 a 20 letras o números.", "error");
   if (!PIN_RE.test(pin)) return volver("El PIN debe tener de 6 a 12 cifras.", "error");
-  if (!perfil || !centro) return volver("Elige su perfil y su centro: así sus solicitudes le llegan a su responsable.", "error");
+  if (!perfil) return volver("Elige su puesto.", "error");
 
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.createUser({
@@ -75,15 +75,6 @@ export async function guardarUsuario(form: FormData) {
   return volver("Cambios guardados.");
 }
 
-/** Un puesto o un responsable trabaja sobre un centro; sin él, nadie recibe lo que pide esa persona (o no tiene a nadie
- *  a su cargo). Solo los perfiles marcados «todos los centros» (p. ej. Seguridad) van sin centro. */
-async function exigirCentro(supabase: Awaited<ReturnType<typeof exigir>>["supabase"], perfil: number, centro: number | null) {
-  if (centro) return null;
-  const { data } = await supabase.from("perfiles").select("nombre,todos_los_centros").eq("id", perfil)
-    .maybeSingle<{ nombre: string; todos_los_centros: boolean }>();
-  return data?.todos_los_centros ? null : `Elige el centro: el perfil «${data?.nombre ?? ""}» trabaja sobre un centro.`;
-}
-
 /** Activa de una vez a varias personas recién llegadas (p. ej. chóferes que han entrado con Google) con el mismo
  *  puesto y centro. */
 export async function configurarVarios(form: FormData) {
@@ -93,8 +84,6 @@ export async function configurarVarios(form: FormData) {
   const centro = numero(form.get("centro"));
   if (!ids.length) return volver("Marca a las personas que quieres activar.", "error");
   if (!perfil) return volver("Elige su puesto.", "error");
-  const falta = await exigirCentro(supabase, perfil, centro);
-  if (falta) return volver(falta, "error");
   const { error } = await supabase.from("usuario_perfil")
     .upsert(ids.map((usuario_id) => ({ usuario_id, perfil_id: perfil, centro_id: centro })), { onConflict: "usuario_id,perfil_id,centro_id", ignoreDuplicates: true });
   if (error) return volver("No se ha podido asignar el puesto.", "error");
@@ -113,8 +102,6 @@ export async function cambiarPuesto(form: FormData) {
   const perfil = numero(form.get("perfil"));
   const centro = numero(form.get("centro"));
   if (!perfil) return volver("Elige su puesto.", "error");
-  const falta = await exigirCentro(supabase, perfil, centro);
-  if (falta) return volver(falta, "error");
   const { data: actuales, error: errorLectura } = await supabase.from("usuario_perfil").select("id,perfil_id,centro_id,perfiles(pantalla)").eq("usuario_id", id)
     .returns<{ id: number; perfil_id: number; centro_id: number | null; perfiles: { pantalla: string | null } | null }[]>();
   if (errorLectura || !actuales) return volver("No se han podido consultar sus puestos. No se ha cambiado nada.", "error");
@@ -139,8 +126,6 @@ export async function asignarPerfil(form: FormData) {
   const { supabase } = await exigir("admin.usuarios");
   const perfil = numero(form.get("perfil"));
   if (!perfil) return volver("Elige un perfil.", "error");
-  const falta = await exigirCentro(supabase, perfil, numero(form.get("centro")));
-  if (falta) return volver(falta, "error");
   const { error } = await supabase.from("usuario_perfil")
     .insert({ usuario_id: String(form.get("id")), perfil_id: perfil, centro_id: numero(form.get("centro")) });
   if (error) return volver(error.code === "23505" ? "Ya tiene ese perfil en ese centro." : "No se ha podido asignar el perfil.", "error");
